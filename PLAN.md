@@ -85,9 +85,40 @@ Fallback image source: the user's image build scripts.
 
 - [x] Step 1: sources and kit fetched and verified.
 - [x] Step 2: binutils installed. `ld` supports `-z`/`--imagic`.
-- [ ] Step 3: GCC build running.
-- [ ] Steps 4-5: blocked on the SIMH choice.
-- [ ] Steps 6-7: blocked on steps 4-5.
-- [x] Step 8: apout built, 2.11BSD emulation enabled. Not yet run.
-- [ ] Steps 9-12: not started.
+- [x] Step 3: GCC installed.
+- [x] Steps 4-5: guest is patch level 447. Sysroot pulled, `sum` values match.
+- [x] Steps 6-7: inspected. `ranlib` copy is at `sysroot/cross/libc.a`.
+- [x] Step 8: apout built, 2.11BSD emulation enabled.
+- [x] Steps 9-10: `hello.0410` and `hello.0411` link with the expected magic.
+- [x] Step 11: both print `hello, world` and exit 0 under apout.
+- [x] Step 12: both print `hello, world` and exit 0 on the SIMH guest.
 - [ ] `build.sh`: not started.
+
+## Findings
+
+- BFD bug: `pdp11_aout_swap_reloc_in` (`bfd/pdp11.c`) takes the index of a local
+  relocation from its symbol bits, which are 0, so local relocations against
+  text, data, and bss become `*ABS*`.
+  - `objdump -r` displays them as `*ABS*`.
+  - `objcopy` writes them back as `abs` and exits 0. Round-tripping `crt0.o`
+    corrupts 4 relocations.
+  - `ld` is not affected. Relocated addresses in both linked binaries check out.
+  - Not patched.
+- `pdp11-aout-ranlib` on `libc.a`: same 673 index entries and member order.
+  19 bytes differ, all in the `__.SYMDEF` member header (offsets 25-51).
+- BFD reads the native `crt0.o`, `libc.a` members, and archive index without
+  errors.
+- libgcc's `__main` needs `atexit`, which the native libc lacks. `test/main_stub.c`
+  supplies an empty `__main`.
+- The native `stdio.h` does not declare `printf`, and native headers need
+  `-std=gnu89` because they are not prototyped.
+- Default `tar ch` of `usr/include` follows symlinks into the kernel tree, so
+  `sysroot/usr/include` also holds kernel sources, and `usr/include/lonex` is a
+  dangling symlink on the guest.
+- `fsck -p` cannot check `/usr` without a scratch file. Use
+  `fsck -t /tmp/fsck.scr /dev/rxp0e`.
+
+## Not tested
+
+- GCC and native libc ABI beyond `printf` and `exit`: floating point, `long`
+  returns, struct returns, and callbacks from libc into GCC code.

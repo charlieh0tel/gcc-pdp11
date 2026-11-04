@@ -3,6 +3,13 @@
 /images/
 /src/
 /sysroot/
-/test/
+/test/*.o
+/test/hello.0410
+/test/hello.0411
 /tools/
 /.claude/settings.local.json
+__pycache__/
+.venv/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
