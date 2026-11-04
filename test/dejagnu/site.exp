@@ -1,0 +1,2 @@
+# DejaGnu global configuration: look for boards in this directory.
+lappend boards_dir [file dirname [info script]]

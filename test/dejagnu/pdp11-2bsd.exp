@@ -1,0 +1,39 @@
+# DejaGnu board: compile with the cross GCC, run on a real 2.11BSD machine.
+#
+# Environment, set by the build.sh torture stage:
+#   PDP11_TORTURE_LIB     directory with crt0.o, main_stub.o, libc.a, and libm.a
+#   PDP11_TORTURE_INCLUDE native header directory
+#   PDP11_TORTURE_SERVER  path to scripts/testserver.py
+#   PDP11_TORTURE_SOCKET  socket of the running test server
+
+load_generic_config "unix"
+process_multilib_options ""
+
+set torture_lib [getenv PDP11_TORTURE_LIB]
+
+# -O1 only for now. Native headers are not prototyped, so C23 cannot be used.
+set TORTURE_OPTIONS [list { -O1 }]
+
+set_board_info compiler "[find_gcc]"
+set_board_info cflags "-std=gnu17 -fpermissive -B$torture_lib/ -L$torture_lib -isystem [getenv PDP11_TORTURE_INCLUDE]"
+set_board_info ldflags "$torture_lib/main_stub.o -Wl,-n"
+set_board_info gcc,no_trampolines 1
+set_board_info gcc,no_label_values 1
+set_board_info gcc,stack_size 4096
+set_board_info gcc,signal_suppress 1
+set_board_info gdb,nosignals 1
+set_board_info needs_status_wrapper 0
+
+# Return pass or fail with the program's output, as standard_load does.
+proc pdp11-2bsd_load { dest prog args } {
+    set result [exec python3 [getenv PDP11_TORTURE_SERVER] exec \
+		    [getenv PDP11_TORTURE_SOCKET] $prog]
+    if { ![regexp {exit=([0-9]+)$} $result -> status] } {
+	return [list "unresolved" $result]
+    }
+    regsub {exit=[0-9]+$} $result "" output
+    if { $status == 0 } {
+	return [list "pass" $output]
+    }
+    return [list "fail" "$output\nexit status $status"]
+}

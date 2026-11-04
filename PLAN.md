@@ -240,6 +240,20 @@ rebuild it on its own. Stage `gcc` builds from scratch.
   `-fpcc-struct-return` generates the same code. Do not return structs by value
   between GCC and native code. Struct arguments are compatible.
 
+## GCC torture tests
+
+- `gcc.c-torture/execute` runs through DejaGnu on `pdp1183`, using board
+  `test/dejagnu/pdp11-2bsd.exp`. `scripts/testserver.py` holds one FTP and one
+  telnet session open.
+- Run: `PDP11_PASSWORD=... ./build.sh torture`. `PDP11_TORTURE_TESTS` selects
+  tests, such as `execute.exp=20000*`. `-O1` only.
+- Rate: about 2 seconds per test.
+- Results: `build/gcc/gcc/testsuite/gcc/gcc.sum` and `gcc.log`.
+- Status 998 means the program ran past 120 seconds and was interrupted. Status
+  999 means it could not be transferred or started.
+- Checked with programs that call `abort`, call `exit(3)`, and loop forever. All
+  three are reported as failures, and the session recovers.
+
 ## Modern C headers
 
 Decision: not picolibc for this. Not started.

@@ -10,7 +10,7 @@
 #
 # Stages that use real machines run only when named, in this order:
 #   sysroot_457 hello_457 run_hardware abi_native abi_link abi_hardware
-#   abi_guest
+#   abi_guest torture
 # They need PDP11_PASSWORD. Optional settings:
 #   PDP11_USER        account (default ch)
 #   PDP11_HOST        machine for fetching and native compiles
@@ -26,6 +26,7 @@ REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly REPO
 readonly ROOT="${PDP11_ROOT:-${REPO}}"
 readonly TOOLS="${ROOT}/tools"
+readonly TOOLS_PATH="${TOOLS}/bin:${PATH}"
 readonly SRC="${ROOT}/src"
 readonly BUILD="${ROOT}/build"
 readonly DL="${ROOT}/dl"
@@ -55,6 +56,7 @@ readonly DISK="211bsd_rp.dsk"
 readonly DISK_SHA256="570ef17586bc1ee6ac72a752db9eea4f8aa944a59d4b03869c3bf71178a158d5"
 readonly CRT0_457_SHA256="adc38ddc43a2b923aa7bc95debb5d499f94b5353a2ef358df567baa4437276aa"
 readonly LIBC_457_SHA256="cb09eb8a24c96dc43de6e5506cacb56635d6f59fc95cf5d24140e57d954705c6"
+readonly LIBM_457_SHA256="7a074b2a8702adf0f4f055a614134ceae2c5881ddf5def2d130358141ecd7e4f"
 
 readonly ALL_STAGES=(fetch binutils gcc apout image sysroot check_bfd libc hello
   run_apout run_guest)
@@ -129,7 +131,7 @@ stage_gcc() {
     cd "${SRC}/${GCC}"
     ./contrib/download_prerequisites
     cd "${BUILD}/gcc"
-    PATH="${TOOLS}/bin:${PATH}"
+    PATH="${TOOLS_PATH}"
     "${SRC}/${GCC}/configure" --target="${TARGET}" --prefix="${TOOLS}" \
       --enable-languages=c --without-headers --with-gnu-as --with-gnu-ld \
       --disable-nls --disable-shared --disable-threads --disable-libssp \
@@ -230,8 +232,13 @@ stage_sysroot_457() {
     || die "${HARDWARE_HOST}: crt0.o is not the expected patch level 457 file"
   hash_matches "${SYSROOT_457}/lib/libc.a" "${LIBC_457_SHA256}" \
     || die "${HARDWARE_HOST}: libc.a is not the expected patch level 457 file"
-  cp "${SYSROOT_457}/lib/libc.a" "${SYSROOT_457}/cross/libc.a"
+  remote get "${HARDWARE_HOST}" /usr/lib "${SYSROOT_457}/usr/lib" libm.a
+  hash_matches "${SYSROOT_457}/usr/lib/libm.a" "${LIBM_457_SHA256}" \
+    || die "${HARDWARE_HOST}: libm.a is not the expected patch level 457 file"
+  cp "${SYSROOT_457}/lib/libc.a" "${SYSROOT_457}/usr/lib/libm.a" \
+    "${SYSROOT_457}/cross/"
   "${TOOLS}/bin/${TARGET}-ranlib" "${SYSROOT_457}/cross/libc.a"
+  "${TOOLS}/bin/${TARGET}-ranlib" "${SYSROOT_457}/cross/libm.a"
 }
 
 stage_hello_457() {
@@ -326,6 +333,45 @@ link_abi() {
   shift 3
   link_native "${SYSROOT_457}" "${flag}" "${magic}" "${name}.${magic}" "$@" \
     "${BUILD}/abi/main_stub.o"
+}
+
+# Run GCC's execute tests on a real machine through DejaGnu. PDP11_TORTURE_TESTS
+# selects them, such as "execute.exp=2000*". Results are in the gcc.sum and
+# gcc.log files under build/gcc/gcc/testsuite/gcc.
+stage_torture() {
+  local -r lib="${BUILD}/torture-lib"
+  local -r socket="${BUILD}/torture.socket"
+  local -r tests="${PDP11_TORTURE_TESTS:-execute.exp}"
+  local server_pid status=0
+  mkdir -p "${lib}"
+  cp "${SYSROOT_457}/lib/crt0.o" "${SYSROOT_457}/cross/libc.a" \
+    "${SYSROOT_457}/cross/libm.a" "${lib}/"
+  "${TOOLS}/bin/${TARGET}-gcc" -std=gnu89 -O1 -c "${REPO}/test/main_stub.c" \
+    -o "${lib}/main_stub.o"
+  python3 "${REPO}/scripts/testserver.py" serve "${HARDWARE_HOST}" \
+    "${REMOTE_DIR}" "${socket}" &
+  server_pid=$!
+  # Stop the server even if the tests fail or the stage is interrupted.
+  # shellcheck disable=SC2064
+  trap "kill ${server_pid} 2>/dev/null" EXIT
+  while [[ ! -S "${socket}" ]]; do
+    sleep 1
+    kill -0 "${server_pid}" 2>/dev/null || die "test server did not start"
+  done
+  (
+    cd "${BUILD}/gcc/gcc"
+    env PATH="${TOOLS_PATH}" \
+      DEJAGNU="${REPO}/test/dejagnu/site.exp" \
+      PDP11_TORTURE_LIB="${lib}" \
+      PDP11_TORTURE_INCLUDE="${SYSROOT}/usr/include" \
+      PDP11_TORTURE_SERVER="${REPO}/scripts/testserver.py" \
+      PDP11_TORTURE_SOCKET="${socket}" \
+      make check-gcc RUNTESTFLAGS="--target_board=pdp11-2bsd ${tests}"
+  ) >"${BUILD}/torture.log" 2>&1 || status=$?
+  kill "${server_pid}" 2>/dev/null || true
+  trap - EXIT
+  tail -15 "${BUILD}/gcc/gcc/testsuite/gcc/gcc.sum"
+  return "${status}"
 }
 
 stage_abi_hardware() {
