@@ -7,7 +7,8 @@
 # With no arguments, runs every stage not yet completed. Named stages always
 # run. PDP11_ROOT sets the output directory; the default is this directory.
 #
-# Requires: gcc, g++, make, curl, python3, and pdp11 (from the simh package).
+# Requires: gcc, g++, make, curl, patch, python3, and pdp11 (from the simh
+# package).
 
 set -euo pipefail
 
@@ -38,7 +39,7 @@ readonly KIT_SHA256="91737bebeb6c3c909b3b09b94741bf5b6d3042976902100d3a7d60511eb
 readonly DISK="211bsd_rp.dsk"
 readonly DISK_SHA256="570ef17586bc1ee6ac72a752db9eea4f8aa944a59d4b03869c3bf71178a158d5"
 
-readonly ALL_STAGES=(fetch binutils gcc apout image sysroot libc hello
+readonly ALL_STAGES=(fetch binutils gcc apout image sysroot check_bfd libc hello
   run_apout run_guest)
 readonly EXPECTED_OUTPUT="hello, world"
 
@@ -86,6 +87,8 @@ stage_binutils() {
   rm -rf "${SRC:?}/${BINUTILS}" "${BUILD:?}/binutils"
   mkdir -p "${SRC}" "${BUILD}/binutils"
   tar xf "${DL}/gnu/${BINUTILS}.tar.xz" -C "${SRC}"
+  patch -d "${SRC}/${BINUTILS}" -p1 --quiet \
+    <"${REPO}/patches/binutils-2.47-pdp11-local-relocs.patch"
   (
     cd "${BUILD}/binutils"
     "${SRC}/${BINUTILS}/configure" --target="${TARGET}" --prefix="${TOOLS}" \
@@ -148,6 +151,14 @@ stage_libc() {
   mkdir -p "${SYSROOT}/cross"
   cp "${SYSROOT}/lib/libc.a" "${SYSROOT}/cross/libc.a"
   "${TOOLS}/bin/${TARGET}-ranlib" "${SYSROOT}/cross/libc.a"
+}
+
+# Check that objcopy preserves the relocations of a native object.
+stage_check_bfd() {
+  local -r output="${BUILD}/crt0-objcopy.o"
+  "${TOOLS}/bin/${TARGET}-objcopy" "${SYSROOT}/lib/crt0.o" "${output}"
+  cmp "${SYSROOT}/lib/crt0.o" "${output}" \
+    || die "objcopy changed the native crt0.o"
 }
 
 stage_hello() {

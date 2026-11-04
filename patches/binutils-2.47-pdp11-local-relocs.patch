@@ -1,0 +1,107 @@
+--- a/bfd/pdp11.c
++++ b/bfd/pdp11.c
+@@ -1807,7 +1807,11 @@
+ 
+   r_pcrel = g->howto->pc_relative;
+ 
+-  if (bfd_is_abs_section (output_section))
++  /* Only a relocation against a section symbol is segment-relative.  Any
++     other symbol is external, even one defined in this object.  */
++  if (!(sym->flags & BSF_SECTION_SYM))
++    r_type = REXT;
++  else if (bfd_is_abs_section (output_section))
+     r_type = RABS;
+   else if (output_section == obj_textsec (abfd))
+     r_type = RTEXT;
+@@ -1824,24 +1828,20 @@
+ 
+   BFD_ASSERT (r_type != -1);
+ 
+-  if (r_type == RABS)
+-    r_index = 0;
+-  else
++  /* The symbol number field is meaningful only for external relocations.  */
++  if (r_type == REXT)
+     r_index = (*(g->sym_ptr_ptr))->KEEPIT;
++  else
++    r_index = 0;
+ 
+   reloc_entry = r_index << 4 | r_type | r_pcrel;
+ 
+   PUT_WORD (abfd, reloc_entry, natptr);
+ }
+ 
+-/* BFD deals internally with all things based from the section they're
+-   in. so, something in 10 bytes into a text section  with a base of
+-   50 would have a symbol (.text+10) and know .text vma was 50.
+-
+-   Aout keeps all it's symbols based from zero, so the symbol would
+-   contain 60. This macro subs the base of each section from the value
+-   to give the true offset from the section */
+-
++/* The relocation word has no addend field.  The addend of a segment-relative
++   relocation stays in the section contents, which already include the base
++   of the target section, so the addend here is always AD.  */
+ 
+ #define MOVE_ADDRESS(ad)						\
+   if (r_extern)								\
+@@ -1862,17 +1862,17 @@
+ 	case N_TEXT:							\
+ 	case N_TEXT | N_EXT:						\
+ 	  cache_ptr->sym_ptr_ptr  = &obj_textsec (abfd)->symbol;	\
+-	  cache_ptr->addend = ad  - su->textsec->vma;			\
++	  cache_ptr->addend = ad;					\
+ 	  break;							\
+ 	case N_DATA:							\
+ 	case N_DATA | N_EXT:						\
+ 	  cache_ptr->sym_ptr_ptr  = &obj_datasec (abfd)->symbol;	\
+-	  cache_ptr->addend = ad - su->datasec->vma;			\
++	  cache_ptr->addend = ad;					\
+ 	  break;							\
+ 	case N_BSS:							\
+ 	case N_BSS | N_EXT:						\
+ 	  cache_ptr->sym_ptr_ptr  = &obj_bsssec (abfd)->symbol;		\
+-	  cache_ptr->addend = ad - su->bsssec->vma;			\
++	  cache_ptr->addend = ad;					\
+ 	  break;							\
+ 	default:							\
+ 	case N_ABS:							\
+@@ -1891,7 +1891,6 @@
+ 			  asymbol **	 symbols,
+ 			  bfd_size_type	 symcount)
+ {
+-  struct aoutdata *su = &(abfd->tdata.aout_data->a);
+   unsigned int r_index;
+   int reloc_entry;
+   int r_extern;
+@@ -1904,10 +1903,26 @@
+   cache_ptr->address = offset;
+   cache_ptr->howto = howto_table_pdp11 + (r_pcrel ? 1 : 0);
+ 
+-  if ((reloc_entry & RTYPE) == RABS)
+-    r_index = N_ABS;
+-  else
+-    r_index = RINDEX (reloc_entry);
++  /* The symbol number field is meaningful only for external relocations.
++     The type field gives the segment of any other relocation.  */
++  switch (reloc_entry & RTYPE)
++    {
++    case RTEXT:
++      r_index = N_TEXT;
++      break;
++    case RDATA:
++      r_index = N_DATA;
++      break;
++    case RBSS:
++      r_index = N_BSS;
++      break;
++    case REXT:
++      r_index = RINDEX (reloc_entry);
++      break;
++    default:
++      r_index = N_ABS;
++      break;
++    }
+ 
+   /* r_extern reflects whether the symbol the reloc is against is
+      local or global.  */

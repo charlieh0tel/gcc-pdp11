@@ -107,14 +107,22 @@ Fallback image source: the user's image build scripts.
 
 ## Findings
 
-- BFD bug: `pdp11_aout_swap_reloc_in` (`bfd/pdp11.c`) takes the index of a local
+- BFD bug, patched by `patches/binutils-2.47-pdp11-local-relocs.patch`:
+  `pdp11_aout_swap_reloc_in` (`bfd/pdp11.c`) took the index of a local
   relocation from its symbol bits, which are 0, so local relocations against
-  text, data, and bss become `*ABS*`.
-  - `objdump -r` displays them as `*ABS*`.
-  - `objcopy` writes them back as `abs` and exits 0. Round-tripping `crt0.o`
-    corrupts 4 relocations.
-  - `ld` is not affected. Relocated addresses in both linked binaries check out.
-  - Not patched.
+  text, data, and bss became `*ABS*`.
+  - Effect without the patch: `objdump -r` shows `*ABS*`. `objcopy` writes them
+    back as `abs` and exits 0. Round-tripping `libc.a` and `crt0.o` changes
+    relocations in 89 of 347 objects, and hello linked from the result fails.
+  - Effect with the patch: 0 of 347 objects have changed relocations, and hello
+    linked from the round-tripped objects runs as 0410 and 0411.
+  - `ld` output for hello and `as` output for a test file are byte-identical
+    with and without the patch.
+- Other `objcopy` differences on native objects, not patched:
+  - Filename symbols (type 037) and register symbols (type 024) are written as
+    absolute (type 01). 101 filename symbols in `libc.a` are affected.
+  - 46 objects whose relocations are all zero have them dropped, with `a_flag`
+    set to 1. Native `ld` handling of these is untested.
 - `pdp11-aout-ranlib` on `libc.a`: same 673 index entries and member order.
   19 bytes differ, all in the `__.SYMDEF` member header (offsets 25-51).
 - BFD reads the native `crt0.o`, `libc.a` members, and archive index without
