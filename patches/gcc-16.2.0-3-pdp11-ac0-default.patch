@@ -1,0 +1,14 @@
+--- a/gcc/config/pdp11/pdp11.cc
++++ b/gcc/config/pdp11/pdp11.cc
+@@ -2353,6 +2353,11 @@
+ static void
+ pdp11_option_override (void)
+ {
++  /* Return floating-point values in ac0 unless told otherwise.  This is what
++     the native 2.11BSD compiler and C library do.  */
++  if (!(global_options_set.x_target_flags & MASK_AC0))
++    target_flags |= MASK_AC0;
++
+   if (TARGET_DEC_ASM)
+     {
+       targetm.asm_out.open_paren  = "<";
