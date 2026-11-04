@@ -92,7 +92,18 @@ Fallback image source: the user's image build scripts.
 - [x] Steps 9-10: `hello.0410` and `hello.0411` link with the expected magic.
 - [x] Step 11: both print `hello, world` and exit 0 under apout.
 - [x] Step 12: both print `hello, world` and exit 0 on the SIMH guest.
-- [ ] `build.sh`: not started.
+- [x] `build.sh`: passes all stages from a clean root in 5m39s on 8 cores, with
+      the GNU tarballs and kit reused and apout and GCC prerequisites fetched.
+      The GNU and kit download paths were not exercised by that run.
+
+## Usage
+
+- `./build.sh` runs every stage not yet completed.
+- `./build.sh STAGE...` always runs the named stages.
+- `PDP11_ROOT` sets the output directory.
+- Requires `pdp11` from the `simh` package.
+- Checks: `shellcheck build.sh`, `uv run ruff format`, `uv run ruff check`,
+  `uv run mypy`, `uv run pytest`.
 
 ## Findings
 
