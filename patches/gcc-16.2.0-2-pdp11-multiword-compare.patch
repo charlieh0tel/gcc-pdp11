@@ -1,0 +1,145 @@
+--- a/gcc/config/pdp11/pdp11.md
++++ b/gcc/config/pdp11/pdp11.md
+@@ -253,28 +253,7 @@
+ 		    (match_operand:SI 1 "general_operand" "rDQi")))]
+   ""
+ {
+-  rtx inops[2];
+-  rtx exops[2][2];
+-  rtx lb[1];
+-  
+-  inops[0] = operands[0];
+-  inops[1] = operands[1];
+-  pdp11_expand_operands (inops, exops, 2, 2, NULL, big);
+-  lb[0] = gen_label_rtx ();
+-  
+-  if (CONST_INT_P (exops[0][1]) && INTVAL (exops[0][1]) == 0)
+-   output_asm_insn ("tst\t%0", exops[0]);
+-  else
+-   output_asm_insn ("cmp\t%0,%1", exops[0]);
+-  output_asm_insn ("bne\t%l0", lb);
+-  if (CONST_INT_P (exops[1][1]) && INTVAL (exops[1][1]) == 0)
+-   output_asm_insn ("tst\t%0", exops[1]);
+-  else
+-   output_asm_insn ("cmp\t%0,%1", exops[1]);
+-  output_asm_label (lb[0]);
+-  fputs (":\n", asm_out_file);
+-
+-  return "";
++  return pdp11_output_multiword_cmp (operands, 2);
+ }
+   [(set (attr "length")
+ 	(symbol_ref "pdp11_cmp_length (operands, 2)"))
+@@ -287,35 +266,10 @@
+ 		    (match_operand:DI 1 "general_operand" "rDQi")))]
+   ""
+ {
+-  rtx inops[4];
+-  rtx exops[4][2];
+-  rtx lb[1];
+-  int i;
+-  
+-  inops[0] = operands[0];
+-  inops[1] = operands[1];
+-  pdp11_expand_operands (inops, exops, 2, 4, NULL, big);
+-  lb[0] = gen_label_rtx ();
+-
+-  for (i = 0; i < 3; i++)
+-    {
+-      if (CONST_INT_P (exops[i][1]) && INTVAL (exops[i][1]) == 0)
+-        output_asm_insn ("tst\t%0", exops[i]);
+-      else
+-        output_asm_insn ("cmp\t%0,%1", exops[i]);
+-       output_asm_insn ("bne\t%l0", lb);
+-     }
+-  if (CONST_INT_P (exops[3][1]) && INTVAL (exops[3][1]) == 0)
+-   output_asm_insn ("tst\t%0", exops[3]);
+-  else
+-   output_asm_insn ("cmp\t%0,%1", exops[3]);
+-  output_asm_label (lb[0]);
+-   fputs (":\n", asm_out_file);
+-
+-  return "";
++  return pdp11_output_multiword_cmp (operands, 4);
+ }
+   [(set (attr "length")
+-	(symbol_ref "pdp11_cmp_length (operands, 2)"))
++	(symbol_ref "pdp11_cmp_length (operands, 4)"))
+    (set_attr "base_cost" "0")])
+ 
+ ;; sob instruction
+--- a/gcc/config/pdp11/pdp11.cc
++++ b/gcc/config/pdp11/pdp11.cc
+@@ -2126,8 +2126,60 @@
+ 	len += 2;  /* second operand extra word.  */
+     }
+ 
+-  /* Deduct one word because there is no branch at the end.  */
+-  return len - 2;
++  /* Deduct one word because there is no branch at the end, and add the code
++     pdp11_output_multiword_cmp emits to fix up the condition codes.  */
++  return len - 2 + 14;
++}
++
++/* Output a compare of WORDS-word integers, high word first, leaving condition
++   codes that are valid for both signed and unsigned branches.
++
++   Flags from the high word are valid as they stand.  A lower word is unsigned
++   no matter how the whole value is compared, so if the compare ends on a lower
++   word, N and V must be replaced: N takes the value of C, and V is cleared.
++   C and Z are already correct for the whole value.  */
++const char *
++pdp11_output_multiword_cmp (rtx *operands, int words)
++{
++  rtx inops[2];
++  rtx exops[4][2];
++  rtx fixup[1], borrow[1], done[1];
++  int i;
++
++  inops[0] = operands[0];
++  inops[1] = operands[1];
++  pdp11_expand_operands (inops, exops, 2, words, NULL, big);
++  fixup[0] = gen_label_rtx ();
++  borrow[0] = gen_label_rtx ();
++  done[0] = gen_label_rtx ();
++
++  for (i = 0; i < words; i++)
++    {
++      if (CONST_INT_P (exops[i][1]) && INTVAL (exops[i][1]) == 0)
++	output_asm_insn ("tst\t%0", exops[i]);
++      else
++	output_asm_insn ("cmp\t%0,%1", exops[i]);
++      if (i == 0)
++	output_asm_insn ("bne\t%l0", done);
++      else if (i < words - 1)
++	output_asm_insn ("bne\t%l0", fixup);
++    }
++
++  output_asm_label (fixup[0]);
++  fputs (":\n", asm_out_file);
++  output_asm_insn ("beq\t%l0", done);
++  output_asm_insn ("bcs\t%l0", borrow);
++  output_asm_insn ("cln", NULL);
++  output_asm_insn ("clv", NULL);
++  output_asm_insn ("br\t%l0", done);
++  output_asm_label (borrow[0]);
++  fputs (":\n", asm_out_file);
++  output_asm_insn ("sen", NULL);
++  output_asm_insn ("clv", NULL);
++  output_asm_label (done[0]);
++  fputs (":\n", asm_out_file);
++
++  return "";
+ }
+ 
+ /* Prepend to CLOBBERS hard registers that are automatically clobbered
+--- a/gcc/config/pdp11/pdp11-protos.h
++++ b/gcc/config/pdp11/pdp11-protos.h
+@@ -41,6 +41,7 @@
+ extern const char * pdp11_assemble_shift (rtx *, machine_mode, int);
+ extern int pdp11_shift_length (rtx *, machine_mode, int, bool);
+ extern int pdp11_cmp_length (rtx *, int);
++extern const char *pdp11_output_multiword_cmp (rtx *, int);
+ extern bool pushpop_regeq (rtx, int);
+ extern bool pdp11_small_shift (int);
+ 
