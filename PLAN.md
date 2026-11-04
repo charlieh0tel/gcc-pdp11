@@ -249,6 +249,16 @@ rebuild it on its own. Stage `gcc` builds from scratch.
   tests, such as `execute.exp=20000*`. `-O1` only.
 - Rate: about 2 seconds per test.
 - Results: `build/gcc/gcc/testsuite/gcc/gcc.sum` and `gcc.log`.
+- First full run, 1692 tests at `-O1`, 53 minutes: 3032 passes, 80 failures, 40
+  unresolved, 117 unsupported, counting compile and execute results separately.
+  38 tests failed at run time. `20100430-1`, `memset-4`, and `pr61306-3` passed
+  when rerun, cause unknown, so a single failure is not yet confirmed.
+- Open GCC bug: a 32-bit load can overwrite its own address register, as in
+  `mov (r0),r0` then `mov 02(r0),r1`. Seen at `-O1` in `950221-1` and
+  `20090113-2`.
+- Open GCC bug: `pr126405` and `pr126405-2` fail with an internal compiler error,
+  from `cmpsi` with a post-increment operand.
+- The eight `printf` family failures check the return value of `printf`.
 - Status 998 means the program ran past 120 seconds and was interrupted. Status
   999 means it could not be transferred or started.
 - Checked with programs that call `abort`, call `exit(3)`, and loop forever. All

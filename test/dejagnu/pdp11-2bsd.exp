@@ -32,6 +32,7 @@ proc pdp11-2bsd_load { dest prog args } {
 	return [list "unresolved" $result]
     }
     regsub {exit=[0-9]+$} $result "" output
+    verbose -log "[file tail $prog]: exit status $status, output: $output"
     if { $status == 0 } {
 	return [list "pass" $output]
     }
