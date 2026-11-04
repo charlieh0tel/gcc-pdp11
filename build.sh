@@ -336,9 +336,11 @@ link_abi() {
 }
 
 # Run GCC's execute tests on a real machine through DejaGnu. PDP11_TORTURE_TESTS
-# selects them, such as "execute.exp=2000*". Results are in the gcc.sum and
-# gcc.log files under build/gcc/gcc/testsuite/gcc.
+# selects them, such as "execute.exp=2000*". PDP11_TORTURE_LEVEL sets the
+# optimization level, such as O2, with O1 as the default. Results are saved as
+# build/torture-<level>.sum and .log.
 stage_torture() {
+  local -r level="${PDP11_TORTURE_LEVEL:-O1}"
   local -r lib="${BUILD}/torture-lib"
   local -r socket="${BUILD}/torture.socket"
   local -r tests="${PDP11_TORTURE_TESTS:-execute.exp}"
@@ -364,13 +366,16 @@ stage_torture() {
       DEJAGNU="${REPO}/test/dejagnu/site.exp" \
       PDP11_TORTURE_LIB="${lib}" \
       PDP11_TORTURE_INCLUDE="${SYSROOT}/usr/include" \
+      PDP11_TORTURE_LEVEL="-${level}" \
       PDP11_TORTURE_SERVER="${REPO}/scripts/testserver.py" \
       PDP11_TORTURE_SOCKET="${socket}" \
       make check-gcc RUNTESTFLAGS="--target_board=pdp11-2bsd ${tests}"
   ) >"${BUILD}/torture.log" 2>&1 || status=$?
   kill "${server_pid}" 2>/dev/null || true
   trap - EXIT
-  tail -15 "${BUILD}/gcc/gcc/testsuite/gcc/gcc.sum"
+  cp "${BUILD}/gcc/gcc/testsuite/gcc/gcc.sum" "${BUILD}/torture-${level}.sum"
+  cp "${BUILD}/gcc/gcc/testsuite/gcc/gcc.log" "${BUILD}/torture-${level}.log"
+  tail -15 "${BUILD}/torture-${level}.sum"
   return "${status}"
 }
 
