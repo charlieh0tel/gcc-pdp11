@@ -1,0 +1,8 @@
+/build/
+/dl/
+/images/
+/src/
+/sysroot/
+/test/
+/tools/
+/.claude/settings.local.json

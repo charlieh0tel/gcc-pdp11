@@ -1,0 +1,93 @@
+# pdp11-aout cross toolchain for 2.11BSD: plan
+
+Goal: build `hello.c` with a current GCC and binutils, link it against the
+native 2.11BSD `crt0.o` and `libc.a`, and run it under apout and then on a
+2.11BSD guest.
+
+## Ground rules
+
+- Everything stays under `~/src/gcc-pdp11`. Nothing goes on PATH.
+- No searches outside this directory and paths named by the user.
+- The downloaded kit stays pristine. Boot and modify a working copy only.
+- Where BFD mishandles native 2.11BSD objects, diagnose with objdump and nm
+  and report before patching anything.
+- Real hardware (`pdp1153`, `pdp1183`, telnet) is off limits unless the user
+  asks for it.
+
+## Layout
+
+| Path       | Contents                                          |
+|------------|---------------------------------------------------|
+| `dl/`      | Downloaded tarballs, signatures, and the disk kit |
+| `src/`     | Unpacked binutils and GCC, cloned apout           |
+| `build/`   | Out-of-tree build directories                     |
+| `tools/`   | Install prefix for the cross toolchain            |
+| `sysroot/` | `lib/crt0.o`, `lib/libc.a`, `usr/include/`        |
+| `images/`  | Working copy of the 2.11BSD disk and SIMH config  |
+| `test/`    | `hello.c` and build outputs                       |
+
+## Inputs
+
+| Item     | Choice                                     | Source                                                |
+|----------|--------------------------------------------|-------------------------------------------------------|
+| binutils | 2.47                                       | ftp.gnu.org, GPG signature good                       |
+| GCC      | 16.2.0                                     | GNU mirror, GPG signature good                        |
+| GCC deps | GMP, MPFR, MPC, ISL in the GCC source tree | `contrib/download_prerequisites`, checksums good      |
+| apout    | `DoctorWkt/Apout` commit `e469976`         | GitHub source archive                                 |
+| 2.11BSD  | w11 `211bsd_rpset.tgz` (RP06, 2019)        | `retro11.de/data/oc_w11/oskits/`, patch level unknown |
+| SIMH     | Undecided: open-simh or `simh` 3.8.1-6.3   | Not installed on this host                            |
+
+SHA-256:
+
+- `211bsd_rpset.tgz`:
+  `91737bebeb6c3c909b3b09b94741bf5b6d3042976902100d3a7d60511eb2f6f7`
+- `Apout-HEAD.tar.gz`:
+  `489bc06dbb31163b5123033bebc0c071047194fddcbb37303d8e721a8961b6e3`
+
+Fallback image source: the user's image build scripts.
+
+## Steps
+
+1. Fetch and verify sources and the kit. Record the kit's SHA-256.
+2. Build and install binutils with `--target=pdp11-aout --prefix=tools`.
+3. Build and install GCC with `--target=pdp11-aout --prefix=tools
+   --enable-languages=c --without-headers`, plus whatever options are needed
+   to disable target libraries that cannot build without headers.
+4. Boot a working copy of the image on SIMH. Record the patch level.
+5. Pull `/lib/crt0.o`, `/lib/libc.a`, and `/usr/include` into `sysroot/`.
+6. Inspect the native objects with `pdp11-aout-objdump` and `pdp11-aout-nm`.
+   Stop and report any BFD problems before patching.
+7. Copy `libc.a` and run `pdp11-aout-ranlib` on the copy. Keep the original.
+8. Build apout.
+9. Compile and link `hello.c` against the native `crt0.o` and `libc.a` as
+   0410 (shared text).
+10. Link as 0411 (separate I and D) with `ld -z`/`--imagic`. Confirm the magic
+    number in the output.
+11. Run each binary under apout first.
+12. Transfer each binary to the SIMH guest and run it there.
+
+## Open questions and risks
+
+- GNU as and native 2.11BSD objects may differ in symbol conventions, such as
+  leading underscores, and in calling conventions, so GCC output may not link
+  or run correctly against the native libc.
+- The 2.11BSD `a.out` format and archive symbol table may differ from what BFD
+  expects. Step 7 assumes the native archive index needs rebuilding, and step 6
+  is where any such problems should show up. Not yet verified.
+- apout's 2.11BSD support is documented as still under construction. apout
+  identifies 2.11BSD binaries by a second magic word from `crt0`.
+- Whether the chosen SIMH boots this kit is unverified.
+- `makeinfo` and `gawk` are not installed. Builds use `MAKEINFO=true` and mawk.
+- `git` rewrites GitHub HTTPS URLs to SSH on this host, so GitHub sources are
+  fetched as archives with `curl`.
+
+## Status
+
+- [x] Step 1: sources and kit fetched and verified.
+- [x] Step 2: binutils installed. `ld` supports `-z`/`--imagic`.
+- [ ] Step 3: GCC build running.
+- [ ] Steps 4-5: blocked on the SIMH choice.
+- [ ] Steps 6-7: blocked on steps 4-5.
+- [x] Step 8: apout built, 2.11BSD emulation enabled. Not yet run.
+- [ ] Steps 9-12: not started.
+- [ ] `build.sh`: not started.
