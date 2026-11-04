@@ -162,7 +162,26 @@ Fallback image source: the user's image build scripts.
 - Native `.s` output has no `setd` or `seti` in `main`. GCC's `seti` is an
   added floating-point instruction, which matters on a machine with no FPU.
 - The telnet and FTP steps are not in `build.sh`.
-- Not run on `pdp1153`.
+
+## Real hardware: pdp1153
+
+- Same patch level, `crt0.o`, and `libc.a` sums as `pdp1183`. Files are in
+  `/usr/ch/tmp-2026-11-03`.
+- GCC `hello.0410` and `hello.0411` print `hello, world` and exit 0. Guest `sum`
+  values match the host.
+- Native `.s` files and binaries are byte-identical to those from `pdp1183`.
+
+## Patch level 457 libc
+
+- `sysroot-457/lib` holds `crt0.o` and `libc.a` from `pdp1183`. `sysroot-457/cross`
+  holds the `ranlib` copy of `libc.a`. No headers were pulled.
+- Same 346 member names as patch level 447. `crt0.o` is identical.
+- `objcopy` round trip with the patched BFD: 0 of 347 objects have changed
+  relocations.
+- GCC hello linked against it prints `hello, world` and exits 0 under apout and on
+  both machines, as 0410 and 0411. Built in `build/457`, installed on the machines
+  as `gcc457.hello.0410` and `gcc457.hello.0411`.
+- These steps are not in `build.sh`.
 
 ## Not tested
 
