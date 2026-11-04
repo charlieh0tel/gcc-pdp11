@@ -137,6 +137,33 @@ Fallback image source: the user's image build scripts.
 - `fsck -p` cannot check `/usr` without a scratch file. Use
   `fsck -t /tmp/fsck.scr /dev/rxp0e`.
 
+## Real hardware: pdp1183
+
+- 2.11BSD patch level 457, locally built kernel. Files are in
+  `/usr/ch/tmp-2026-11-03`.
+- `crt0.o` is identical to the sysroot (sum 42896). `libc.a` differs: 233412
+  bytes, sum 49700, against 233788 bytes, sum 10297.
+- GCC `hello.0410` and `hello.0411`, linked against the patch level 447 sysroot,
+  print `hello, world` and exit 0. Guest `sum` values match the host.
+- Native `cc` `hello` builds as 0407, 0410 (`-n`), and 0411 (`-i`) print
+  `hello, world` and exit 0, on the machine and under apout.
+- Assembly is in `test/pdp1183/`: `native.plain.s`, `native.opt.s`, `gcc.O1.s`.
+
+| `hello` code generation | Native `cc -O`             | GCC `-O1`                    |
+|-------------------------|----------------------------|------------------------------|
+| Entry                   | `jsr r5,csv`               | `setd`, `seti`, `___main`    |
+| Argument                | `mov $L4,(sp)`             | `mov $LC_0,-(sp)`, then pop  |
+| Call                    | `jsr pc,*$_printf`         | `jsr pc,_printf`             |
+| Return                  | `clr r0`, `jmp cret`       | `clr r0`, `rts pc`           |
+
+- Text size: native 0410 3136 bytes, GCC 0410 3086 bytes. Data 328 and bss 40 in
+  both. The native 0407 build is 3078 bytes, 58 less than native 0410. Cause not
+  investigated.
+- Native `.s` output has no `setd` or `seti` in `main`. GCC's `seti` is an
+  added floating-point instruction, which matters on a machine with no FPU.
+- The telnet and FTP steps are not in `build.sh`.
+- Not run on `pdp1153`.
+
 ## Not tested
 
 - GCC and native libc ABI beyond `printf` and `exit`: floating point, `long`
