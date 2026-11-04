@@ -267,7 +267,10 @@ rebuild it on its own. Stage `gcc` builds from scratch.
 - Three of the timeouts in each run are not caused by the test. They occur at run
   positions 315, about 1022, and about 1292 at every level, on different tests,
   and those tests pass alone or at other levels. Cause not established. Unique
-  file names did not change this.
+  file names did not change this. `pdp1153` at `-O1` hangs at 315, 1028, and 1293.
+- `-O1` on `pdp1153` otherwise matches `pdp1183` test for test: 1508 ran and
+  passed, 27 failed at run time, 40 failed to compile. Results are in
+  `build/results-pdp1153` and `build/results-pdp1183`.
 - `arith-rand-ll` and `920501-6` time out at every level and alone. Not yet known
   whether they hang or need more than 120 seconds.
 - Failures only at `-O0`: `20100805-1`, `960116-1`, `alias-1`, `bf64-1`,
