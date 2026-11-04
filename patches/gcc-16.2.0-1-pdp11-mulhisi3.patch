@@ -1,0 +1,38 @@
+--- a/gcc/config/pdp11/pdp11.md
++++ b/gcc/config/pdp11/pdp11.md
+@@ -2073,9 +2073,12 @@
+   [(set_attr "length" "2,4")
+    (set_attr "base_cost" "20")])
+ 
+-;; 32 bit result from 16 bit operands
++;; 32 bit result from 16 bit operands.  Tying operand 1 to operand 0 puts it in
++;; the low half of the register pair, but MUL takes the multiplicand from the
++;; even register, which is the high half.  The insn copies it there, so
++;; operand 2 must not overlap operand 0.
+ (define_insn_and_split "mulhisi3"
+-  [(set (match_operand:SI 0 "register_operand" "=r,r")
++  [(set (match_operand:SI 0 "register_operand" "=&r,&r")
+ 	(mult:SI (sign_extend:SI (match_operand:HI 1 "register_operand" "%0,0"))
+ 	         (sign_extend:SI (match_operand:HI 2 "general_operand" "rR,Qi"))))]
+   "TARGET_40_PLUS"
+@@ -2086,16 +2089,16 @@
+ 			 (sign_extend:SI (match_dup 2))))
+ 	      (clobber (reg:CC CC_REGNUM))])]
+   ""
+-  [(set_attr "length" "2,4")])
++  [(set_attr "length" "4,6")])
+ 
+ (define_insn "mulhisi3<cc_cc>"
+-  [(set (match_operand:SI 0 "register_operand" "=r,r")
++  [(set (match_operand:SI 0 "register_operand" "=&r,&r")
+ 	(mult:SI (sign_extend:SI (match_operand:HI 1 "register_operand" "%0,0"))
+ 	      (sign_extend:SI (match_operand:HI 2 "general_operand" "rR,Qi"))))
+    (clobber (reg:CC CC_REGNUM))]
+   "TARGET_40_PLUS && reload_completed"
+-  "mul\t%2,%0"
+-  [(set_attr "length" "2,4")
++  "mov\t%1,%0\;mul\t%2,%0"
++  [(set_attr "length" "4,6")
+    (set_attr "base_cost" "20")])
+ 
+ ;;- divide
