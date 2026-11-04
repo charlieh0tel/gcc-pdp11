@@ -169,8 +169,8 @@ def pull(console: Console, output_file: str) -> None:
     console.run("rm -f /usr/s.tar /usr/s.tar.Z")
 
 
-def upload_and_run(console: Console, path: str, expected_output: str) -> None:
-    """Upload a binary with uudecode, verify it, run it, and check the result."""
+def upload_and_run(console: Console, path: str, expected_output: str) -> bool:
+    """Upload a binary, verify it, run it, and return whether it did as expected."""
     name = os.path.basename(path)
     with open(path, "rb") as source:
         data = source.read()
@@ -185,10 +185,12 @@ def upload_and_run(console: Console, path: str, expected_output: str) -> None:
     if guest_sum != bsd_sum(data):
         raise GuestError(f"{name}: sum mismatch: guest {guest_sum}")
     output = console.run(f"/tmp/{name}; echo exit=$?").replace(b"\r", b"")
+    console.run(f"rm -f /tmp/{name}")
     wanted = f"\n{expected_output}\nexit=0\n".encode()
     if wanted not in output:
-        raise GuestError(f"{name}: unexpected output {output!r}")
-    console.run(f"rm -f /tmp/{name}")
+        print(f"guest.py: {name}: unexpected output", file=sys.stderr)
+        return False
+    return True
 
 
 def main() -> int:
@@ -204,20 +206,22 @@ def main() -> int:
     args = parser.parse_args()
 
     console = Console(args.image_dir)
+    failures = 0
     try:
         console.boot()
         if args.command == "pull":
             pull(console, args.output_file)
         else:
             for path in args.files:
-                upload_and_run(console, path, args.expected_output)
+                if not upload_and_run(console, path, args.expected_output):
+                    failures += 1
         console.shutdown()
     except GuestError as error:
         print(f"guest.py: {error}", file=sys.stderr)
         return 1
     finally:
         console.kill()
-    return 0
+    return 1 if failures else 0
 
 
 if __name__ == "__main__":

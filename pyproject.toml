@@ -15,7 +15,7 @@ pythonpath = ["scripts"]
 testpaths = ["test"]
 
 [tool.mypy]
-files = ["scripts", "test/test_guest.py"]
+files = ["scripts", "test/test_guest.py", "test/test_remote.py"]
 mypy_path = "scripts"
 strict = true
 

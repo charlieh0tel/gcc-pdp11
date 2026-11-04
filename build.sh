@@ -4,8 +4,18 @@
 #
 # Usage: build.sh [STAGE...]
 #
-# With no arguments, runs every stage not yet completed. Named stages always
-# run. PDP11_ROOT sets the output directory; the default is this directory.
+# With no arguments, runs every stage in ALL_STAGES not yet completed. Named
+# stages always run. PDP11_ROOT sets the output directory; the default is this
+# directory.
+#
+# Stages that use real machines run only when named, in this order:
+#   sysroot_457 hello_457 run_hardware abi_native abi_link abi_apout
+#   abi_hardware abi_guest
+# They need PDP11_PASSWORD. Optional settings:
+#   PDP11_USER        account (default ch)
+#   PDP11_HOST        machine for fetching and native compiles
+#   PDP11_HOSTS       machines that run_hardware uses
+#   PDP11_REMOTE_DIR  directory in the account's home (default tmp-YYYY-MM-DD)
 #
 # Requires: gcc, g++, make, curl, patch, python3, and pdp11 (from the simh
 # package).
@@ -21,6 +31,11 @@ readonly BUILD="${ROOT}/build"
 readonly DL="${ROOT}/dl"
 readonly IMAGES="${ROOT}/images"
 readonly SYSROOT="${ROOT}/sysroot"
+readonly SYSROOT_457="${ROOT}/sysroot-457"
+readonly HARDWARE_HOST="${PDP11_HOST:-pdp1183.murgatroid.com}"
+readonly HARDWARE_HOSTS="${PDP11_HOSTS:-pdp1183.murgatroid.com pdp1153.murgatroid.com}"
+REMOTE_DIR="${PDP11_REMOTE_DIR:-tmp-$(date +%F)}"
+readonly REMOTE_DIR
 readonly TEST="${ROOT}/test"
 JOBS="$(nproc)"
 readonly JOBS
@@ -38,6 +53,8 @@ readonly KIT="211bsd_rpset.tgz"
 readonly KIT_SHA256="91737bebeb6c3c909b3b09b94741bf5b6d3042976902100d3a7d60511eb2f6f7"
 readonly DISK="211bsd_rp.dsk"
 readonly DISK_SHA256="570ef17586bc1ee6ac72a752db9eea4f8aa944a59d4b03869c3bf71178a158d5"
+readonly CRT0_457_SHA256="adc38ddc43a2b923aa7bc95debb5d499f94b5353a2ef358df567baa4437276aa"
+readonly LIBC_457_SHA256="cb09eb8a24c96dc43de6e5506cacb56635d6f59fc95cf5d24140e57d954705c6"
 
 readonly ALL_STAGES=(fetch binutils gcc apout image sysroot check_bfd libc hello
   run_apout run_guest)
@@ -172,23 +189,135 @@ stage_hello() {
   for source in hello main_stub; do
     "${cc}" "${cflags[@]}" -c "${REPO}/test/${source}.c" -o "${TEST}/${source}.o"
   done
-  link_hello "${libgcc}" -n 0410
-  link_hello "${libgcc}" -z 0411
+  link_native "${SYSROOT}" -n 0410 "${TEST}/hello.0410" \
+    "${TEST}/hello.o" "${TEST}/main_stub.o"
+  link_native "${SYSROOT}" -z 0411 "${TEST}/hello.0411" \
+    "${TEST}/hello.o" "${TEST}/main_stub.o"
 }
 
-# Link one hello variant and check its a.out magic number.
-link_hello() {
-  local -r libgcc="$1"
+# Link objects against a sysroot's crt0 and libc and check the a.out magic.
+# Arguments: sysroot, ld flag, magic number, output file, objects...
+link_native() {
+  local -r sysroot="$1"
   local -r flag="$2"
   local -r magic="$3"
-  local -r output="${TEST}/hello.${magic}"
+  local -r output="$4"
+  shift 4
+  local libgcc actual
+  libgcc="$("${TOOLS}/bin/${TARGET}-gcc" -print-libgcc-file-name)"
   "${TOOLS}/bin/${TARGET}-ld" "${flag}" -o "${output}" \
-    "${SYSROOT}/lib/crt0.o" "${TEST}/hello.o" "${TEST}/main_stub.o" \
-    -L"${SYSROOT}/cross" -lc "${libgcc}" -lc
-  local actual
+    "${sysroot}/lib/crt0.o" "$@" -L"${sysroot}/cross" -lc "${libgcc}" -lc
   actual="$(od -An -o -N2 "${output}" | tr -d ' ')"
   [[ "${actual}" == "00${magic}" ]] \
     || die "${output}: magic ${actual}, expected ${magic}"
+}
+
+# Run scripts/remote.py, which reads PDP11_PASSWORD and PDP11_USER.
+remote() {
+  python3 "${REPO}/scripts/remote.py" "$@"
+}
+
+# Fetch the native crt0.o and libc.a from a real machine and index a copy.
+stage_sysroot_457() {
+  mkdir -p "${SYSROOT_457}/cross"
+  remote get "${HARDWARE_HOST}" /lib "${SYSROOT_457}/lib" crt0.o libc.a
+  hash_matches "${SYSROOT_457}/lib/crt0.o" "${CRT0_457_SHA256}" \
+    || die "${HARDWARE_HOST}: crt0.o is not the expected patch level 457 file"
+  hash_matches "${SYSROOT_457}/lib/libc.a" "${LIBC_457_SHA256}" \
+    || die "${HARDWARE_HOST}: libc.a is not the expected patch level 457 file"
+  cp "${SYSROOT_457}/lib/libc.a" "${SYSROOT_457}/cross/libc.a"
+  "${TOOLS}/bin/${TARGET}-ranlib" "${SYSROOT_457}/cross/libc.a"
+}
+
+stage_hello_457() {
+  local -r output_dir="${BUILD}/457"
+  mkdir -p "${output_dir}"
+  link_native "${SYSROOT_457}" -n 0410 "${output_dir}/hello457.0410" \
+    "${TEST}/hello.o" "${TEST}/main_stub.o"
+  link_native "${SYSROOT_457}" -z 0411 "${output_dir}/hello457.0411" \
+    "${TEST}/hello.o" "${TEST}/main_stub.o"
+}
+
+# Upload hello, linked against both libc versions, and run it on each machine.
+stage_run_hardware() {
+  local -r files=("${TEST}/hello.0410" "${TEST}/hello.0411"
+    "${BUILD}/457/hello457.0410" "${BUILD}/457/hello457.0411")
+  local host
+  for host in ${HARDWARE_HOSTS}; do
+    remote put "${host}" "${REMOTE_DIR}" "${files[@]}"
+    remote run "${host}" "${REMOTE_DIR}" "${EXPECTED_OUTPUT}" "${files[@]}"
+  done
+}
+
+# Compile the ABI test sources with the native cc on a real machine, and fetch
+# the objects and a natively linked baseline.
+stage_abi_native() {
+  local -r native_dir="${BUILD}/abi/native"
+  remote put "${HARDWARE_HOST}" "${REMOTE_DIR}" "${REPO}/test/abi/abi.h" \
+    "${REPO}/test/abi/abi_main.c" "${REPO}/test/abi/abi_lib.c"
+  remote sh "${HARDWARE_HOST}" "${REMOTE_DIR}" \
+    "cc -O -c abi_main.c ; echo main-rc=\$status" \
+    "cc -O -c abi_lib.c ; echo lib-rc=\$status" \
+    "cc -o abi.native abi_main.o abi_lib.o ; echo link-rc=\$status"
+  remote get "${HARDWARE_HOST}" "${REMOTE_DIR}" "${native_dir}" \
+    abi_main.o abi_lib.o abi.native
+  [[ -s "${native_dir}/abi_main.o" && -s "${native_dir}/abi_lib.o" ]] \
+    || die "native cc did not produce the ABI objects"
+}
+
+# Link every pairing of GCC and native objects: abi.<main><lib>.<magic>.
+stage_abi_link() {
+  local -r abi_dir="${BUILD}/abi"
+  local -r cc="${TOOLS}/bin/${TARGET}-gcc"
+  local gcc_include source main_kind lib_kind
+  gcc_include="$("${cc}" -print-file-name=include)"
+  mkdir -p "${abi_dir}/gcc"
+  for source in abi_main abi_lib; do
+    "${cc}" -std=gnu89 -O1 -mac0 -fno-builtin -nostdinc \
+      -isystem "${SYSROOT}/usr/include" -isystem "${gcc_include}" \
+      -I"${REPO}/test/abi" -c "${REPO}/test/abi/${source}.c" \
+      -o "${abi_dir}/gcc/${source}.o"
+  done
+  "${cc}" -std=gnu89 -O1 -c "${REPO}/test/main_stub.c" \
+    -o "${abi_dir}/gcc/main_stub.o"
+  for main_kind in gcc native; do
+    for lib_kind in gcc native; do
+      link_abi "${main_kind}" "${lib_kind}" -n 0410
+      link_abi "${main_kind}" "${lib_kind}" -z 0411
+    done
+  done
+}
+
+# Arguments: main compiler, library compiler, ld flag, magic number.
+link_abi() {
+  local -r abi_dir="${BUILD}/abi"
+  link_native "${SYSROOT_457}" "$3" "$4" "${abi_dir}/abi.$1-$2.$4" \
+    "${abi_dir}/$1/abi_main.o" "${abi_dir}/$2/abi_lib.o" \
+    "${abi_dir}/gcc/main_stub.o"
+}
+
+stage_abi_apout() {
+  local path failures=0
+  for path in "${BUILD}"/abi/abi.*-*.04*; do
+    echo "--- apout $(basename "${path}")"
+    APOUT_ROOT="${SYSROOT}" "${SRC}/apout/apout" "${path}" \
+      || failures=$((failures + 1))
+  done
+  ((failures == 0)) || die "ABI test: ${failures} binaries failed under apout"
+}
+
+stage_abi_hardware() {
+  local -r files=("${BUILD}"/abi/abi.*-*.04*)
+  local -r native="${BUILD}/abi/native/abi.native"
+  remote put "${HARDWARE_HOST}" "${REMOTE_DIR}" "${files[@]}"
+  remote run "${HARDWARE_HOST}" "${REMOTE_DIR}" "abi: ok" "${native}" "${files[@]}"
+}
+
+# SIMH uploads go over the console, so this runs only the 0410 builds.
+stage_abi_guest() {
+  command -v pdp11 >/dev/null || die "pdp11 not found: install simh"
+  python3 -I "${REPO}/scripts/guest.py" run "${IMAGES}" "abi: ok" \
+    "${BUILD}"/abi/abi.*-*.0410
 }
 
 stage_run_apout() {

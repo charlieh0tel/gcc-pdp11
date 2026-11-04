@@ -161,7 +161,8 @@ Fallback image source: the user's image build scripts.
   investigated.
 - Native `.s` output has no `setd` or `seti` in `main`. GCC's `seti` is an
   added floating-point instruction, which matters on a machine with no FPU.
-- The telnet and FTP steps are not in `build.sh`.
+- `build.sh` stage `run_hardware` uploads and runs hello on both machines, using
+  `scripts/remote.py`. Needs `PDP11_PASSWORD`.
 
 ## Real hardware: pdp1153
 
@@ -181,9 +182,52 @@ Fallback image source: the user's image build scripts.
 - GCC hello linked against it prints `hello, world` and exits 0 under apout and on
   both machines, as 0410 and 0411. Built in `build/457`, installed on the machines
   as `gcc457.hello.0410` and `gcc457.hello.0411`.
-- These steps are not in `build.sh`.
+- `build.sh` builds this with stages `sysroot_457` and `hello_457`, as
+  `hello457.0410` and `hello457.0411`.
 
-## Not tested
+## ABI test
 
-- GCC and native libc ABI beyond `printf` and `exit`: floating point, `long`
-  returns, struct returns, and callbacks from libc into GCC code.
+Source: `test/abi/`. Each file is built by both compilers, giving four pairings
+of `abi_main.c` and `abi_lib.c`. Native objects come from `cc -O -c` on `pdp1183`
+and link against the patch level 457 libc. GCC uses `-std=gnu89 -O1 -mac0`.
+
+| Main, library                  | 11/83 result      | SIMH 0410 result  |
+|--------------------------------|-------------------|-------------------|
+| Native, native (native `ld`)   | 41 pass           | Not run           |
+| Native, native (GNU `ld`)      | 41 pass           | 41 pass           |
+| GCC, GCC                       | 6 fail            | 6 fail            |
+| GCC, native                    | 3 fail            | 3 fail            |
+| Native, GCC                    | 6 fail, then bus error | Same         |
+
+apout is not a valid reference for this test. It fails `lmod`, `uldiv`, and
+`dregs-value` on native code that passes on the 11/83, and `atof` aborts the host
+process.
+
+Stages `abi_apout`, `abi_hardware`, and `abi_guest` exit nonzero until the GCC
+bugs below are fixed.
+
+## GCC 16.2.0 bugs and ABI differences
+
+Not patched.
+
+- `mulhisi3` (`gcc/config/pdp11/pdp11.md`): the input is tied to the low half of
+  the 32-bit pair, such as `r3`, but `mul` is emitted on the even register, such
+  as `r2`. The multiplicand is whatever `r2` held. `long` multiply gives wrong
+  results at `-O0`, `-O1`, `-O2`, and `-Os`, varying by level.
+- Signed `long` comparison: `cmp hi; bne L; cmp lo; L: blt` applies a signed
+  branch to the low-word comparison. It is wrong when the high words are equal
+  and the low words differ in bit 15. 8 of 14 comparisons in a directed test were
+  wrong at `-O1`. Native `cc` got all 14 right.
+- `___udivmodsi4` in libgcc is affected by the comparison bug, so `long` divide
+  and modulo give wrong results. `70000000/1000` gives 127.
+- Floating-point return: GCC defaults to `-mno-ac0`, returning through a hidden
+  pointer. Native code returns in `fr0`. Mixed calls crash without `-mac0`. libgcc
+  is not built with `-mac0`.
+- Struct return and large struct arguments differ between GCC and native. With
+  `-mac0`: `pair-ret`, `big-ret`, and `big-arg` fail with a GCC main, and a native
+  main takes a bus error at `pair-ret`. `pair-arg` passes with a GCC main.
+  `-fpcc-struct-return` is untested.
+
+## Modern C headers
+
+Decision: not picolibc for this. Not started.
