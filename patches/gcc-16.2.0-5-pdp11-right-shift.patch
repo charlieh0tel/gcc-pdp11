@@ -1,0 +1,185 @@
+--- a/gcc/config/pdp11/pdp11.md
++++ b/gcc/config/pdp11/pdp11.md
+@@ -81,6 +81,7 @@
+ (define_mode_iterator QHSDint [QI HI SI DI])
+ 
+ (define_code_iterator SHF [ashift ashiftrt lshiftrt])
++(define_code_iterator SHR [ashiftrt lshiftrt])
+ 
+ (define_mode_iterator PDPfp [SF DF])
+ 
+@@ -1618,6 +1619,36 @@
+ ;; Next the insns that use the extended instructions ash and ashc.
+ ;; Note that these are just left shifts, and HI/SI only.  (Right shifts
+ ;; are done by shifting by a negative amount.)
++;;
++;; Right shifts stay ashiftrt and lshiftrt in the RTL, with a positive count.
++;; The negative count that ash and ashc need appears only in the output, since
++;; to the optimizers an ashift is always a left shift.
++(define_insn_and_split "<code><mode>_ash"
++  [(set (match_operand:HSint 0 "register_operand" "=r,r")
++	(SHR:HSint (match_operand:HSint 1 "register_operand" "0,0")
++		   (match_operand:HI 2 "nonmemory_operand" "r,i")))
++   (clobber (match_scratch:HI 3 "=&r,X"))]
++  "TARGET_40_PLUS"
++  "#"
++  "&& reload_completed"
++  [(parallel [(set (match_dup 0) (SHR:HSint (match_dup 1) (match_dup 2)))
++	      (clobber (match_dup 3))
++	      (clobber (reg:CC CC_REGNUM))])]
++  ""
++  [(set_attr "length" "16,10")
++   (set_attr "base_cost" "8")])
++
++(define_insn "<code><mode>_ash_nocc"
++  [(set (match_operand:HSint 0 "register_operand" "=r,r")
++	(SHR:HSint (match_operand:HSint 1 "register_operand" "0,0")
++		   (match_operand:HI 2 "nonmemory_operand" "r,i")))
++   (clobber (match_scratch:HI 3 "=&r,X"))
++   (clobber (reg:CC CC_REGNUM))]
++  "TARGET_40_PLUS && reload_completed"
++  "* return pdp11_output_right_shift (operands, <CODE>, <MODE>mode);"
++  [(set_attr "length" "16,10")
++   (set_attr "base_cost" "8")])
++
+ (define_insn_and_split "aslhi_op"
+   [(set (match_operand:HI 0 "nonimmediate_operand" "=r,r")
+ 	(ashift:HI (match_operand:HI 1 "general_operand" "0,0")
+@@ -1703,16 +1734,19 @@
+ 
+   if (!pdp11_expand_shift (operands, gen_ashiftrt<mode>_sc, gen_ashiftrt<mode>_base))
+     {
+-      operands[2] = negate_rtx (HImode, operands[2]);
++      if (GET_CODE (operands[2]) != CONST_INT)
++        operands[2] = force_reg (HImode, operands[2]);
+       if (<QHSint:e_mname> == E_QImode)
+         {
+-          r = copy_to_mode_reg (HImode, gen_rtx_ZERO_EXTEND (HImode, operands[1]));
+-          emit_insn (gen_aslhi_op (r, r, operands[2]));
++          r = copy_to_mode_reg (HImode, gen_rtx_SIGN_EXTEND (HImode, operands[1]));
++          emit_insn (gen_ashiftrthi_ash (r, r, operands[2]));
+           emit_insn (gen_movqi (operands[0], gen_rtx_SUBREG (QImode, r, 0)));
+         }
+       else
+         {
+-          emit_insn (gen_asl<QHSint:hmode>_op (operands[0], operands[1], operands[2]));
++          r = copy_to_mode_reg (<QHSint:mname>, operands[1]);
++          emit_insn (gen_ashiftrt<QHSint:hmode>_ash (r, r, operands[2]));
++          emit_move_insn (operands[0], r);
+         }
+     }
+   DONE;
+@@ -1725,29 +1759,23 @@
+   ""
+   "
+ {
+-  rtx r, n;
++  rtx r;
+ 
+   if (!pdp11_expand_shift (operands, gen_lshiftrt<mode>_sc, gen_lshiftrt<mode>_base))
+     {
++      if (GET_CODE (operands[2]) != CONST_INT)
++        operands[2] = force_reg (HImode, operands[2]);
+       if (<QHSint:e_mname> == E_QImode)
+         {
+           r = copy_to_mode_reg (HImode, gen_rtx_ZERO_EXTEND (HImode, operands[1]));
+-          emit_insn (gen_aslhi_op (r, r, operands[2]));
++          emit_insn (gen_lshiftrthi_ash (r, r, operands[2]));
+           emit_insn (gen_movqi (operands[0], gen_rtx_SUBREG (QImode, r, 0)));
+         }
+       else
+         {
+-          r = gen_reg_rtx (<QHSint:mname>);
+-          emit_insn (gen_lshiftrt<mode>_sc (r, operands[1], const1_rtx));
+-          if (GET_CODE (operands[2]) != CONST_INT)
+-            {
+-              n = gen_reg_rtx (HImode);
+-              emit_insn (gen_addhi3 (n, operands [2], GEN_INT (-1)));
+-              emit_insn (gen_ashr<mode>3 (operands[0], r, n));
+-            }
+-          else
+-            emit_insn (gen_asl<QHSint:hmode>_op (operands[0], r,
+-				  GEN_INT (1 - INTVAL (operands[2]))));
++          r = copy_to_mode_reg (<QHSint:mname>, operands[1]);
++          emit_insn (gen_lshiftrt<QHSint:hmode>_ash (r, r, operands[2]));
++          emit_move_insn (operands[0], r);
+         }
+     }
+   DONE;
+--- a/gcc/config/pdp11/pdp11.cc
++++ b/gcc/config/pdp11/pdp11.cc
+@@ -2143,6 +2143,64 @@
+   return len - 2 + 14;
+ }
+ 
++/* Output a right shift of a register by a constant or by a register, using ash
++   or ashc, which shift right when the count is negative.  They are arithmetic,
++   so a logical shift first shifts one bit with a zero coming in.  A variable
++   count can be zero at run time, and then a logical shift must do nothing.
++   Operand 3 is a scratch register for a variable count.  */
++const char *
++pdp11_output_right_shift (rtx *operands, enum rtx_code code, machine_mode mode)
++{
++  const char *ash = mode == SImode ? "ashc\t%1,%0" : "ash\t%1,%0";
++  const bool logical = code == LSHIFTRT;
++  rtx ash_ops[2], high[1], low[1], done[1];
++
++  ash_ops[0] = operands[0];
++  high[0] = gen_rtx_REG (HImode, REGNO (operands[0]));
++  low[0] = gen_rtx_REG (HImode, REGNO (operands[0]) + 1);
++
++  if (CONST_INT_P (operands[2]))
++    {
++      HOST_WIDE_INT count = INTVAL (operands[2]);
++
++      if (logical && count > 0)
++	{
++	  output_asm_insn ("clc", NULL);
++	  output_asm_insn ("ror\t%0", high);
++	  if (mode == SImode)
++	    output_asm_insn ("ror\t%0", low);
++	  count--;
++	}
++      if (count > 0)
++	{
++	  ash_ops[1] = GEN_INT (-count);
++	  output_asm_insn (ash, ash_ops);
++	}
++      return "";
++    }
++
++  done[0] = gen_label_rtx ();
++  output_asm_insn ("mov\t%2,%3", operands);
++  output_asm_insn ("neg\t%3", operands);
++  if (logical)
++    {
++      output_asm_insn ("beq\t%l0", done);
++      output_asm_insn ("clc", NULL);
++      output_asm_insn ("ror\t%0", high);
++      if (mode == SImode)
++	output_asm_insn ("ror\t%0", low);
++      output_asm_insn ("inc\t%3", operands);
++    }
++  ash_ops[1] = operands[3];
++  output_asm_insn (ash, ash_ops);
++  if (logical)
++    {
++      output_asm_label (done[0]);
++      fputs (":\n", asm_out_file);
++    }
++  return "";
++}
++
+ /* Output a compare of WORDS-word integers, high word first, leaving condition
+    codes that are valid for both signed and unsigned branches.
+ 
+--- a/gcc/config/pdp11/pdp11-protos.h
++++ b/gcc/config/pdp11/pdp11-protos.h
+@@ -42,6 +42,7 @@
+ extern int pdp11_shift_length (rtx *, machine_mode, int, bool);
+ extern int pdp11_cmp_length (rtx *, int);
+ extern const char *pdp11_output_multiword_cmp (rtx *, int);
++extern const char *pdp11_output_right_shift (rtx *, enum rtx_code, machine_mode);
+ extern bool pushpop_regeq (rtx, int);
+ extern bool pdp11_small_shift (int);
+ 

@@ -41,6 +41,15 @@ long long ll_mod(a, b) long long a, b; { return a % b; }
 long l_shl(a, n) long a; int n; { return a << n; }
 long l_sar(a, n) long a; int n; { return a >> n; }
 unsigned long ul_shr(a, n) unsigned long a; int n; { return a >> n; }
+unsigned u_shr(a, n) unsigned a; int n; { return a >> n; }
+int i_sar(a, n) int a, n; { return a >> n; }
+int i_shl(a, n) int a, n; { return a << n; }
+long l_load(p) long **p; { return **p; }
+long long ll_load(p) long long **p; { return **p; }
+unsigned char c_shr(c, n) unsigned char c; int n; { return (unsigned char)c >> n; }
+int c_sar(c, n) char c; int n; { return (char)c >> n; }
+/* Compilers turn this into a bit test: only 12, 15, and 17 return 0. */
+int set_test(i) int i; { if (i == 12 || i == 15 || i == 17) return 0; return 1; }
 int i_mul(a, b) int a, b; { return a * b; }
 int i_div(a, b) int a, b; { return a / b; }
 int i_mod(a, b) int a, b; { return a % b; }

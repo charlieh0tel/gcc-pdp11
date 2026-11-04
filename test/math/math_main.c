@@ -14,6 +14,11 @@ extern long long ll_mul(), ll_div(), ll_mod();
 extern long l_shl(), l_sar();
 extern unsigned long ul_shr();
 extern int i_mul(), i_div(), i_mod();
+extern unsigned u_shr();
+extern int i_sar(), i_shl(), c_sar(), set_test();
+extern long l_load();
+extern long long ll_load();
+extern unsigned char c_shr();
 
 /* Values in ascending order, chosen around word boundaries. */
 static long slong_v[] = {
@@ -168,6 +173,45 @@ static void test_long_math()
 	printf("long math done\n");
 }
 
+/* Variable and constant-sized shifts, including a count of zero. */
+static void test_shifts()
+{
+	static long loaded = 0x12345678L;
+	static long *loaded_p = &loaded;
+	static long long loaded_ll = 0x0123456789abcdefLL;
+	static long long *loaded_ll_p = &loaded_ll;
+	int i;
+
+	if (u_shr(0xffffU, 0) != 0xffffU) bad("u_shr", 0, 0);
+	if (u_shr(0x8001U, 0) != 0x8001U) bad("u_shr", 1, 0);
+	if (u_shr(0x8001U, 1) != 0x4000U) bad("u_shr", 2, 0);
+	if (u_shr(0x8000U, 15) != 1U) bad("u_shr", 3, 0);
+	if (u_shr(0xffffU, 4) != 0x0fffU) bad("u_shr", 4, 0);
+	if (i_sar(-1, 0) != -1) bad("i_sar", 0, 0);
+	if (i_sar(-0x4000, 4) != -0x400) bad("i_sar", 1, 0);
+	if (i_sar(0x4000, 14) != 1) bad("i_sar", 2, 0);
+	if (i_shl(1, 0) != 1) bad("i_shl", 0, 0);
+	if (i_shl(1, 14) != 0x4000) bad("i_shl", 1, 0);
+	if (ul_shr(0xffffffffUL, 0) != 0xffffffffUL) bad("ul_shr", 1, 0);
+	if (ul_shr(0x80000001UL, 0) != 0x80000001UL) bad("ul_shr", 2, 0);
+	if (ul_shr(0x80000000UL, 31) != 1UL) bad("ul_shr", 3, 0);
+	if (ul_shr(0xffff0000UL, 20) != 0xfffUL) bad("ul_shr", 4, 0);
+	if (l_sar(-1L, 0) != -1L) bad("l_sar", 1, 0);
+	if (l_sar(-0x40000000L, 20) != -0x400L) bad("l_sar", 2, 0);
+	if (l_shl(1L, 0) != 1L) bad("l_shl", 1, 0);
+	if (l_shl(1L, 30) != 0x40000000L) bad("l_shl", 2, 0);
+	if (c_shr(0x80, 0) != 0x80) bad("c_shr", 0, 0);
+	if (c_shr(0x80, 7) != 1) bad("c_shr", 1, 0);
+	if (c_sar(-128, 0) != -128) bad("c_sar", 0, 0);
+	if (c_sar(-128, 3) != -16) bad("c_sar", 1, 0);
+	for (i = 10; i < 20; i++)
+		if (set_test(i) != !(i == 12 || i == 15 || i == 17))
+			bad("set_test", i, 0);
+	if (l_load(&loaded_p) != 0x12345678L) bad("l_load", 0, 0);
+	if (ll_load(&loaded_ll_p) != 0x0123456789abcdefLL) bad("ll_load", 0, 0);
+	printf("shifts and loads done\n");
+}
+
 static void test_longlong_math()
 {
 	if (ll_mul(0x100000000LL, 3LL) != 0x300000000LL) bad("ll_mul", 0, 0);
@@ -186,6 +230,7 @@ int main()
 	test_ulong();
 	test_longlong();
 	test_long_math();
+	test_shifts();
 	test_longlong_math();
 	if (failed == 0)
 		printf("abi: ok\n");
