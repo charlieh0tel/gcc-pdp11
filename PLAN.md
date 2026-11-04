@@ -202,15 +202,14 @@ result for the `-O1` 0410 builds and the native baseline.
 | GCC, GCC at all four levels         | Pass                                   |
 | GCC main, native library            | Struct return tests fail, others pass  |
 | Native main, GCC library            | Bus error at struct return, after the struct argument tests pass |
-| `math` at `-O1`, `-O2`, `-Os`       | Pass                                   |
-| `math` at `-O0`                     | Segmentation fault, `long long` load   |
+| `math` at all four levels           | Pass                                   |
 
 apout is not a valid reference for these tests. It fails `lmod`, `uldiv`, and
 `dregs-value` on native code that passes on the 11/83, and `atof` aborts the host
 process.
 
-Stages `abi_hardware` and `abi_guest` exit nonzero because of the two open items
-below.
+Stages `abi_hardware` and `abi_guest` exit nonzero because of struct return,
+listed under open items below.
 
 ## GCC 16.2.0 bugs, fixed
 
@@ -230,11 +229,17 @@ rebuild it on its own. Stage `gcc` builds from scratch.
 - `gcc-16.2.0-3-pdp11-ac0-default.patch`: GCC returned floating-point values
   through a hidden pointer by default, and native code returns them in `fr0`.
   `-mac0` is now the default, and `-mno-ac0` still overrides it.
+- `gcc-16.2.0-4-pdp11-load-base-register.patch`: a multiword load could overwrite
+  its own address register, as in `mov (r0),r0` then `mov 02(r0),r1`, at `-O0` and
+  `-O1`. The word that overwrites the address register is now loaded last.
+- `gcc-16.2.0-5-pdp11-right-shift.patch`: right shifts were expressed as `ashift`
+  with a negative count, which is undefined in RTL, so optimizers removed valid
+  code, as in `20120615-1`. A variable logical right shift by 0 lost bit 0. Byte
+  logical shifts went left, and byte arithmetic shifts zero-extended. Right shifts
+  now use `ashiftrt` and `lshiftrt`.
 
 ## GCC 16.2.0 open items
 
-- `long long` load at `-O0`: `mov (r0),r0` then `mov 02(r0),r1` overwrites the
-  address register. Not patched.
 - Struct return differs from native and is not patched. Native returns a pointer
   to a static struct in `r0`. GCC passes a hidden pointer as the first argument.
   `-fpcc-struct-return` generates the same code. Do not return structs by value
@@ -246,16 +251,18 @@ rebuild it on its own. Stage `gcc` builds from scratch.
   `test/dejagnu/pdp11-2bsd.exp`. `scripts/testserver.py` holds one FTP and one
   telnet session open.
 - Run: `PDP11_PASSWORD=... ./build.sh torture`. `PDP11_TORTURE_TESTS` selects
-  tests, such as `execute.exp=20000*`. `-O1` only.
+  tests, such as `execute.exp=20000*`. `PDP11_TORTURE_LEVEL` sets the level, with
+  `O1` as the default.
 - Rate: about 2 seconds per test.
-- Results: `build/gcc/gcc/testsuite/gcc/gcc.sum` and `gcc.log`.
-- First full run, 1692 tests at `-O1`, 53 minutes: 3032 passes, 80 failures, 40
-  unresolved, 117 unsupported, counting compile and execute results separately.
-  38 tests failed at run time. `20100430-1`, `memset-4`, and `pr61306-3` passed
-  when rerun, cause unknown, so a single failure is not yet confirmed.
-- Open GCC bug: a 32-bit load can overwrite its own address register, as in
-  `mov (r0),r0` then `mov 02(r0),r1`. Seen at `-O1` in `950221-1` and
-  `20090113-2`.
+- Results: `build/torture-<level>.sum` and `.log`.
+- `-O1` with all five patches, 1692 tests: 1508 tests ran and passed, 27 failed at
+  run time, 40 failed to compile or link, and the rest were unsupported.
+- `pr44468`, `va-arg-17`, and `20100430-1` timed out during the suite but pass
+  alone, cause not established. A single timeout is not yet confirmed.
+  `testserver.py` now gives each test its own file name to rule out reuse of a
+  file that was just executed.
+- `arith-rand-ll` and `920501-6` time out alone too. Not yet known whether they
+  hang or need more than 120 seconds.
 - Open GCC bug: `pr126405` and `pr126405-2` fail with an internal compiler error,
   from `cmpsi` with a post-increment operand.
 - The eight `printf` family failures check the return value of `printf`.

@@ -24,8 +24,9 @@ import types
 from guest import GuestError
 from remote import DEFAULT_USER, Telnet, ftp_login
 
-# The name each test program has on the machine, replaced by the next test.
-REMOTE_NAME = "t"
+# Each test program gets its own file on the machine, named with this prefix and
+# a serial number, so that no test overwrites a file that was just executed.
+REMOTE_PREFIX = "t"
 RUN_TIMEOUT_SECONDS = 120
 RECOVER_TIMEOUT_SECONDS = 60
 REQUEST_BYTES = 4096
@@ -55,6 +56,7 @@ class Machine:
         self.directory = directory
         self.ftp: ftplib.FTP | None = None
         self.shell: Telnet | None = None
+        self.serial = 0
 
     def _connect_ftp(self) -> ftplib.FTP:
         ftp = ftp_login(self.host, self.user, self.password)
@@ -73,12 +75,13 @@ class Machine:
 
     def upload(self, path: str) -> None:
         """Upload a file, reconnecting once if the session has gone away."""
+        self.serial += 1
         for attempt in (1, 2):
             try:
                 if self.ftp is None:
                     self.ftp = self._connect_ftp()
                 with open(path, "rb") as source:
-                    self.ftp.storbinary(f"STOR {REMOTE_NAME}", source)
+                    self.ftp.storbinary(f"STOR {self._remote_name()}", source)
                 return
             except (OSError, EOFError, ftplib.Error) as error:
                 print(f"testserver: upload {attempt}: {error}", file=sys.stderr)
@@ -90,23 +93,27 @@ class Machine:
         """Run the uploaded program and return its output and exit status."""
         if self.shell is None:
             self.shell = self._connect_shell()
-        command = f"chmod 755 {REMOTE_NAME} ; ./{REMOTE_NAME} ; echo exit=$status"
+        name = self._remote_name()
+        command = f"chmod 755 {name} ; ./{name} ; echo exit=$status ; rm -f {name}"
         try:
             raw = self.shell.run(command, RUN_TIMEOUT_SECONDS)
         except GuestError as error:
-            print(f"testserver: {error}", file=sys.stderr)
-            self._interrupt()
+            print(f"testserver: {name}: {error}", file=sys.stderr)
+            self._interrupt(name)
             return b"", TIMEOUT_STATUS
         output, status = split_program_output(raw.replace(b"\r", b""))
         return output, TRANSFER_STATUS if status is None else status
 
-    def _interrupt(self) -> None:
+    def _remote_name(self) -> str:
+        return f"{REMOTE_PREFIX}{self.serial}"
+
+    def _interrupt(self, name: str) -> None:
         """Stop a program that overran, or start a new session if that fails."""
         assert self.shell is not None
         try:
             self.shell.sock.sendall(INTERRUPT)
             time.sleep(1)
-            self.shell.run("true", RECOVER_TIMEOUT_SECONDS)
+            self.shell.run(f"rm -f {name}", RECOVER_TIMEOUT_SECONDS)
         except (GuestError, OSError) as error:
             print(f"testserver: new session: {error}", file=sys.stderr)
             self.shell = None
