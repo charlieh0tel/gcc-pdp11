@@ -157,17 +157,23 @@ static test_structs()
 	struct big b;
 	int i;
 
-	p = lib_pair(3, 4);
-	check("pair-ret", p.a == 3 && p.b == 4);
-	b = lib_big(10);
-	for (i = 0; i < 6; i++)
-		if (b.v[i] != 10 + i)
-			break;
-	check("big-ret", i == 6 && b.l == 0x12345678L);
+	/* Arguments first: a broken struct return can crash the program. */
 	q.a = 2;
 	q.b = 3;
 	check("pair-arg", lib_parg(1, q, 4) == 0);
+	for (i = 0; i < 6; i++)
+		b.v[i] = 10 + i;
+	b.l = 0x12345678L;
 	check("big-arg", lib_barg(b) == 0);
+	p = lib_pair(3, 4);
+	check("pair-ret", p.a == 3 && p.b == 4);
+	/* A new seed, so that a return that stores nothing cannot pass by leaving
+	   the values from the argument test in place. */
+	b = lib_big(20);
+	for (i = 0; i < 6; i++)
+		if (b.v[i] != 20 + i)
+			break;
+	check("big-ret", i == 6 && b.l == 0x12345678L);
 }
 
 main()

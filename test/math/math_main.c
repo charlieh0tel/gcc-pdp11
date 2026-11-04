@@ -1,0 +1,195 @@
+/* Check multiword comparison and arithmetic in GCC output. Prints the same
+   final line as the ABI test so that build.sh can run both the same way. */
+
+#include <stdio.h>
+
+extern int s_lt(), s_le(), s_gt(), s_ge(), s_eq();
+extern int u_lt(), u_le(), u_gt(), u_ge();
+extern int sl_lt(), sl_ge(), sl_gt(), sl_le();
+extern int ul_lt(), ul_ge(), ul_gt(), ul_le();
+extern int br_lt(), br_ge(), zero_lt(), zero_gt(), zero_le(), zero_ge();
+extern long l_mul(), l_div(), l_mod(), wide_mul(), const_mul();
+extern unsigned long ul_mul(), ul_div(), ul_mod();
+extern long long ll_mul(), ll_div(), ll_mod();
+extern long l_shl(), l_sar();
+extern unsigned long ul_shr();
+extern int i_mul(), i_div(), i_mod();
+
+/* Values in ascending order, chosen around word boundaries. */
+static long slong_v[] = {
+	(-0x7fffffffL - 1), -0x10000L, -0x8001L, -0x8000L, -1L, 0L, 1L,
+	0x7fffL, 0x8000L, 0xffffL, 0x10000L, 0x10001L, 0x18000L, 0x7fffffffL
+};
+#define SLONG_N (sizeof(slong_v) / sizeof(slong_v[0]))
+
+static unsigned long ulong_v[] = {
+	0UL, 1UL, 0x7fffUL, 0x8000UL, 0xffffUL, 0x10000UL, 0x18000UL,
+	0x7fffffffUL, 0x80000000UL, 0xffff0000UL, 0xffff8000UL, 0xffffffffUL
+};
+#define ULONG_N (sizeof(ulong_v) / sizeof(ulong_v[0]))
+
+static long long sll_v[] = {
+	(-0x7fffffffffffffffLL - 1), -0x100000000LL, -0x80000000LL, -0x8000LL,
+	-1LL, 0LL, 1LL, 0x8000LL, 0x10000LL, 0x80000000LL, 0x100000000LL,
+	0x800000000000LL, 0x7fffffffffffffffLL
+};
+#define SLL_N (sizeof(sll_v) / sizeof(sll_v[0]))
+
+static unsigned long long ull_v[] = {
+	0ULL, 1ULL, 0x8000ULL, 0x10000ULL, 0x80000000ULL, 0x100000000ULL,
+	0x800000000000ULL, 0x7fffffffffffffffULL, 0x8000000000000000ULL,
+	0xffffffff00000000ULL, 0xffffffffffff8000ULL, 0xffffffffffffffffULL
+};
+#define ULL_N (sizeof(ull_v) / sizeof(ull_v[0]))
+
+/* Each row: a * b == c, and all three fit in a long. */
+static struct mulrow {
+	long a, b, c;
+} mul_v[] = {
+	{ 3L, 5L, 15L },
+	{ -3L, 5L, -15L },
+	{ 1000L, 70000L, 70000000L },
+	{ -1000L, 70000L, -70000000L },
+	{ 65536L, 2L, 131072L },
+	{ 300L, 300L, 90000L },
+	{ 32767L, 32767L, 1073676289L },
+	{ 46340L, 46341L, 2147441940L },
+	{ -46340L, 46341L, -2147441940L }
+};
+#define MUL_N (sizeof(mul_v) / sizeof(mul_v[0]))
+
+static int failed;
+
+static void bad(name, i, j)
+char *name;
+int i, j;
+{
+	failed++;
+	printf("FAIL %s %d %d\n", name, i, j);
+}
+
+static void test_slong()
+{
+	int i, j;
+
+	for (i = 0; i < SLONG_N; i++)
+		for (j = 0; j < SLONG_N; j++) {
+			long a = slong_v[i], b = slong_v[j];
+
+			if (s_lt(a, b) != (i < j)) bad("s_lt", i, j);
+			if (s_le(a, b) != (i <= j)) bad("s_le", i, j);
+			if (s_gt(a, b) != (i > j)) bad("s_gt", i, j);
+			if (s_ge(a, b) != (i >= j)) bad("s_ge", i, j);
+			if (s_eq(a, b) != (i == j)) bad("s_eq", i, j);
+			if (br_lt(a, b) != (i < j)) bad("br_lt", i, j);
+			if (br_ge(a, b) != (i >= j)) bad("br_ge", i, j);
+		}
+	for (i = 0; i < SLONG_N; i++) {
+		long a = slong_v[i];
+		/* Index 5 of the table is zero. */
+		if (zero_lt(a) != (i < 5)) bad("zero_lt", i, 0);
+		if (zero_le(a) != (i <= 5)) bad("zero_le", i, 0);
+		if (zero_gt(a) != (i > 5)) bad("zero_gt", i, 0);
+		if (zero_ge(a) != (i >= 5)) bad("zero_ge", i, 0);
+	}
+	printf("signed long compare done\n");
+}
+
+static void test_ulong()
+{
+	int i, j;
+
+	for (i = 0; i < ULONG_N; i++)
+		for (j = 0; j < ULONG_N; j++) {
+			unsigned long a = ulong_v[i], b = ulong_v[j];
+
+			if (u_lt(a, b) != (i < j)) bad("u_lt", i, j);
+			if (u_le(a, b) != (i <= j)) bad("u_le", i, j);
+			if (u_gt(a, b) != (i > j)) bad("u_gt", i, j);
+			if (u_ge(a, b) != (i >= j)) bad("u_ge", i, j);
+		}
+	printf("unsigned long compare done\n");
+}
+
+static void test_longlong()
+{
+	int i, j;
+
+	for (i = 0; i < SLL_N; i++)
+		for (j = 0; j < SLL_N; j++) {
+			if (sl_lt(sll_v[i], sll_v[j]) != (i < j)) bad("sl_lt", i, j);
+			if (sl_ge(sll_v[i], sll_v[j]) != (i >= j)) bad("sl_ge", i, j);
+			if (sl_gt(sll_v[i], sll_v[j]) != (i > j)) bad("sl_gt", i, j);
+			if (sl_le(sll_v[i], sll_v[j]) != (i <= j)) bad("sl_le", i, j);
+		}
+	for (i = 0; i < ULL_N; i++)
+		for (j = 0; j < ULL_N; j++) {
+			if (ul_lt(ull_v[i], ull_v[j]) != (i < j)) bad("ul_lt", i, j);
+			if (ul_ge(ull_v[i], ull_v[j]) != (i >= j)) bad("ul_ge", i, j);
+			if (ul_gt(ull_v[i], ull_v[j]) != (i > j)) bad("ul_gt", i, j);
+			if (ul_le(ull_v[i], ull_v[j]) != (i <= j)) bad("ul_le", i, j);
+		}
+	printf("long long compare done\n");
+}
+
+static void test_long_math()
+{
+	int i;
+
+	for (i = 0; i < MUL_N; i++) {
+		long a = mul_v[i].a, b = mul_v[i].b, c = mul_v[i].c;
+		/* The remainder takes the sign of the dividend. */
+		long r = c < 0 ? -1L : 1L;
+
+		if (l_mul(a, b) != c) bad("l_mul", i, 0);
+		if (l_mul(b, a) != c) bad("l_mul-swap", i, 0);
+		if (l_div(c, b) != a) bad("l_div", i, 0);
+		if (l_mod(c, b) != 0L) bad("l_mod-zero", i, 0);
+		if (l_div(c + r, b) != a) bad("l_div-r", i, 0);
+		if (l_mod(c + r, b) != r) bad("l_mod-r", i, 0);
+	}
+	if (wide_mul(300, 300) != 90000L) bad("wide", 0, 0);
+	if (wide_mul(-300, 300) != -90000L) bad("wide", 1, 0);
+	if (wide_mul(32767, 32767) != 1073676289L) bad("wide", 2, 0);
+	/* 32768 alone would be a long, so spell the smallest int this way. */
+	if (wide_mul(-32767 - 1, -32767 - 1) != 1073741824L) bad("wide", 3, 0);
+	if (const_mul(70000L) != 70000000L) bad("const_mul", 0, 0);
+	if (ul_mul(0x10000UL, 0xffffUL) != 0xffff0000UL) bad("ul_mul", 0, 0);
+	if (ul_div(0xfffffffeUL, 2UL) != 0x7fffffffUL) bad("ul_div", 0, 0);
+	if (ul_div(0xffffffffUL, 0x10000UL) != 0xffffUL) bad("ul_div", 1, 0);
+	if (ul_mod(0xffffffffUL, 0x10000UL) != 0xffffUL) bad("ul_mod", 0, 0);
+	if (ul_div(0x80000000UL, 0x8000UL) != 0x10000UL) bad("ul_div", 2, 0);
+	if (l_shl(0x12345L, 8) != 0x1234500L) bad("l_shl", 0, 0);
+	if (l_sar(-0x10000L, 8) != -0x100L) bad("l_sar", 0, 0);
+	if (ul_shr(0xffff0000UL, 16) != 0xffffUL) bad("ul_shr", 0, 0);
+	if (i_mul(12, 11) != 132) bad("i_mul", 0, 0);
+	if (i_div(-100, 7) != -14) bad("i_div", 0, 0);
+	if (i_mod(-100, 7) != -2) bad("i_mod", 0, 0);
+	printf("long math done\n");
+}
+
+static void test_longlong_math()
+{
+	if (ll_mul(0x100000000LL, 3LL) != 0x300000000LL) bad("ll_mul", 0, 0);
+	if (ll_mul(1000000LL, 1000000LL) != 1000000000000LL) bad("ll_mul", 1, 0);
+	if (ll_mul(-1000000LL, 1000000LL) != -1000000000000LL) bad("ll_mul", 2, 0);
+	if (ll_div(1000000000000LL, 1000000LL) != 1000000LL) bad("ll_div", 0, 0);
+	if (ll_div(-1000000000000LL, 1000000LL) != -1000000LL) bad("ll_div", 1, 0);
+	if (ll_mod(1000000000123LL, 1000LL) != 123LL) bad("ll_mod", 0, 0);
+	printf("long long math done\n");
+}
+
+int main()
+{
+	setbuf(stdout, (char *)0);
+	test_slong();
+	test_ulong();
+	test_longlong();
+	test_long_math();
+	test_longlong_math();
+	if (failed == 0)
+		printf("abi: ok\n");
+	else
+		printf("math: %d failed\n", failed);
+	exit(failed != 0);
+}

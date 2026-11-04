@@ -187,46 +187,58 @@ Fallback image source: the user's image build scripts.
 
 ## ABI test
 
-Source: `test/abi/`. Each file is built by both compilers, giving four pairings
-of `abi_main.c` and `abi_lib.c`. Native objects come from `cc -O -c` on `pdp1183`
-and link against the patch level 457 libc. GCC uses `-std=gnu89 -O1 -mac0`.
+Sources: `test/abi/` and `test/math/`. Each ABI file is built by both compilers,
+giving four pairings of `abi_main.c` and `abi_lib.c`. Native objects come from
+`cc -O -c` on `pdp1183` and link against the patch level 457 libc. GCC uses
+`-std=gnu89` at `-O0`, `-O1`, `-O2`, and `-Os`. `test/math/` is GCC only.
 
-| Main, library                  | 11/83 result      | SIMH 0410 result  |
-|--------------------------------|-------------------|-------------------|
-| Native, native (native `ld`)   | 41 pass           | Not run           |
-| Native, native (GNU `ld`)      | 41 pass           | 41 pass           |
-| GCC, GCC                       | 6 fail            | 6 fail            |
-| GCC, native                    | 3 fail            | 3 fail            |
-| Native, GCC                    | 6 fail, then bus error | Same         |
+Results with the GCC patches, on `pdp1183`, as 0410 and 0411. SIMH gives the same
+result for the `-O1` 0410 builds and the native baseline.
 
-apout is not a valid reference for this test. It fails `lmod`, `uldiv`, and
+| Binary                              | Result                                 |
+|-------------------------------------|----------------------------------------|
+| Native, native (native `ld`)        | Pass                                   |
+| Native, native (GNU `ld`)           | Pass                                   |
+| GCC, GCC at all four levels         | Pass                                   |
+| GCC main, native library            | Struct return tests fail, others pass  |
+| Native main, GCC library            | Bus error at struct return, after the struct argument tests pass |
+| `math` at `-O1`, `-O2`, `-Os`       | Pass                                   |
+| `math` at `-O0`                     | Segmentation fault, `long long` load   |
+
+apout is not a valid reference for these tests. It fails `lmod`, `uldiv`, and
 `dregs-value` on native code that passes on the 11/83, and `atof` aborts the host
 process.
 
-Stages `abi_apout`, `abi_hardware`, and `abi_guest` exit nonzero until the GCC
-bugs below are fixed.
+Stages `abi_hardware` and `abi_guest` exit nonzero because of the two open items
+below.
 
-## GCC 16.2.0 bugs and ABI differences
+## GCC 16.2.0 bugs, fixed
 
-Not patched.
+In `patches/`, applied by stage `gcc`. All files are in `gcc/config/pdp11/`.
+libgcc must be rebuilt after a compiler change. `make all-target-libgcc` does not
+rebuild it on its own. Stage `gcc` builds from scratch.
 
-- `mulhisi3` (`gcc/config/pdp11/pdp11.md`): the input is tied to the low half of
-  the 32-bit pair, such as `r3`, but `mul` is emitted on the even register, such
-  as `r2`. The multiplicand is whatever `r2` held. `long` multiply gives wrong
-  results at `-O0`, `-O1`, `-O2`, and `-Os`, varying by level.
-- Signed `long` comparison: `cmp hi; bne L; cmp lo; L: blt` applies a signed
-  branch to the low-word comparison. It is wrong when the high words are equal
-  and the low words differ in bit 15. 8 of 14 comparisons in a directed test were
-  wrong at `-O1`. Native `cc` got all 14 right.
-- `___udivmodsi4` in libgcc is affected by the comparison bug, so `long` divide
-  and modulo give wrong results. `70000000/1000` gives 127.
-- Floating-point return: GCC defaults to `-mno-ac0`, returning through a hidden
-  pointer. Native code returns in `fr0`. Mixed calls crash without `-mac0`. libgcc
-  is not built with `-mac0`.
-- Struct return and large struct arguments differ between GCC and native. With
-  `-mac0`: `pair-ret`, `big-ret`, and `big-arg` fail with a GCC main, and a native
-  main takes a bus error at `pair-ret`. `pair-arg` passes with a GCC main.
-  `-fpcc-struct-return` is untested.
+- `gcc-16.2.0-1-pdp11-mulhisi3.patch`: the input was tied to the low half of the
+  32-bit pair, such as `r3`, but `mul` was emitted on the even register, such as
+  `r2`, so the multiplicand was whatever `r2` held. `long` multiply gave wrong
+  results at all four levels.
+- `gcc-16.2.0-2-pdp11-multiword-compare.patch`: `cmp hi; bne L; cmp lo; L: blt`
+  applied a signed branch to the low-word comparison. 8 of 14 comparisons in a
+  directed test were wrong at `-O1`, and libgcc's `___udivmodsi4` gave wrong
+  `long` divide and modulo results, such as `70000000/1000` = 127. `cmpdi` had
+  the same bug, and its length estimate was also too short.
+- `gcc-16.2.0-3-pdp11-ac0-default.patch`: GCC returned floating-point values
+  through a hidden pointer by default, and native code returns them in `fr0`.
+  `-mac0` is now the default, and `-mno-ac0` still overrides it.
+
+## GCC 16.2.0 open items
+
+- `long long` load at `-O0`: `mov (r0),r0` then `mov 02(r0),r1` overwrites the
+  address register. Not patched.
+- Struct return differs from native and is not patched. Native returns a pointer
+  to a static struct in `r0`. GCC passes a hidden pointer as the first argument.
+  `-fpcc-struct-return` generates the same code. Do not return structs by value
+  between GCC and native code. Struct arguments are compatible.
 
 ## Modern C headers
 

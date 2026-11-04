@@ -9,8 +9,8 @@
 # directory.
 #
 # Stages that use real machines run only when named, in this order:
-#   sysroot_457 hello_457 run_hardware abi_native abi_link abi_apout
-#   abi_hardware abi_guest
+#   sysroot_457 hello_457 run_hardware abi_native abi_link abi_hardware
+#   abi_guest
 # They need PDP11_PASSWORD. Optional settings:
 #   PDP11_USER        account (default ch)
 #   PDP11_HOST        machine for fetching and native compiles
@@ -59,6 +59,7 @@ readonly LIBC_457_SHA256="cb09eb8a24c96dc43de6e5506cacb56635d6f59fc95cf5d24140e5
 readonly ALL_STAGES=(fetch binutils gcc apout image sysroot check_bfd libc hello
   run_apout run_guest)
 readonly EXPECTED_OUTPUT="hello, world"
+readonly ABI_LEVELS="O0 O1 O2 Os"
 
 err() {
   echo "build.sh: $*" >&2
@@ -120,6 +121,10 @@ stage_gcc() {
   rm -rf "${SRC:?}/${GCC}" "${BUILD:?}/gcc"
   mkdir -p "${SRC}" "${BUILD}/gcc"
   tar xf "${DL}/gnu/${GCC}.tar.xz" -C "${SRC}"
+  local patch_file
+  for patch_file in "${REPO}"/patches/"${GCC}"-*.patch; do
+    patch -d "${SRC}/${GCC}" -p1 --quiet <"${patch_file}"
+  done
   (
     cd "${SRC}/${GCC}"
     ./contrib/download_prerequisites
@@ -265,45 +270,62 @@ stage_abi_native() {
     || die "native cc did not produce the ABI objects"
 }
 
-# Link every pairing of GCC and native objects: abi.<main><lib>.<magic>.
+# Compile test sources with GCC at each optimization level and link every
+# pairing of GCC and native objects, as 0410 and 0411. Binaries are named
+# abi.<main>-<lib>-<level>.<magic>, abi.math-<level>.<magic>, and
+# abi.native-native.<magic>.
 stage_abi_link() {
   local -r abi_dir="${BUILD}/abi"
   local -r cc="${TOOLS}/bin/${TARGET}-gcc"
-  local gcc_include source main_kind lib_kind
+  local gcc_include level source
   gcc_include="$("${cc}" -print-file-name=include)"
-  mkdir -p "${abi_dir}/gcc"
-  for source in abi_main abi_lib; do
-    "${cc}" -std=gnu89 -O1 -mac0 -fno-builtin -nostdinc \
-      -isystem "${SYSROOT}/usr/include" -isystem "${gcc_include}" \
-      -I"${REPO}/test/abi" -c "${REPO}/test/abi/${source}.c" \
-      -o "${abi_dir}/gcc/${source}.o"
-  done
+  rm -f "${abi_dir}"/abi.*-*.04*
+  mkdir -p "${abi_dir}"
   "${cc}" -std=gnu89 -O1 -c "${REPO}/test/main_stub.c" \
-    -o "${abi_dir}/gcc/main_stub.o"
-  for main_kind in gcc native; do
-    for lib_kind in gcc native; do
-      link_abi "${main_kind}" "${lib_kind}" -n 0410
-      link_abi "${main_kind}" "${lib_kind}" -z 0411
+    -o "${abi_dir}/main_stub.o"
+  for level in ${ABI_LEVELS}; do
+    mkdir -p "${abi_dir}/gcc-${level}"
+    for source in abi/abi_main abi/abi_lib math/math_main math/math_ops; do
+      "${cc}" -std=gnu89 "-${level}" -fno-builtin -nostdinc \
+        -isystem "${SYSROOT}/usr/include" -isystem "${gcc_include}" \
+        -I"${REPO}/test/abi" -c "${REPO}/test/${source}.c" \
+        -o "${abi_dir}/gcc-${level}/$(basename "${source}").o"
     done
+    link_abi_pairs "${abi_dir}" "${level}" -n 0410
+    link_abi_pairs "${abi_dir}" "${level}" -z 0411
   done
+  link_abi "${abi_dir}/abi.native-native" -n 0410 \
+    "${abi_dir}/native/abi_main.o" "${abi_dir}/native/abi_lib.o"
+  link_abi "${abi_dir}/abi.native-native" -z 0411 \
+    "${abi_dir}/native/abi_main.o" "${abi_dir}/native/abi_lib.o"
 }
 
-# Arguments: main compiler, library compiler, ld flag, magic number.
+# Arguments: ABI directory, optimization level, ld flag, magic number.
+link_abi_pairs() {
+  local -r abi_dir="$1"
+  local -r level="$2"
+  local -r flag="$3"
+  local -r magic="$4"
+  local -r gcc_dir="${abi_dir}/gcc-${level}"
+  local -r native_dir="${abi_dir}/native"
+  link_abi "${abi_dir}/abi.gcc-gcc-${level}" "${flag}" "${magic}" \
+    "${gcc_dir}/abi_main.o" "${gcc_dir}/abi_lib.o"
+  link_abi "${abi_dir}/abi.gcc-native-${level}" "${flag}" "${magic}" \
+    "${gcc_dir}/abi_main.o" "${native_dir}/abi_lib.o"
+  link_abi "${abi_dir}/abi.native-gcc-${level}" "${flag}" "${magic}" \
+    "${native_dir}/abi_main.o" "${gcc_dir}/abi_lib.o"
+  link_abi "${abi_dir}/abi.math-${level}" "${flag}" "${magic}" \
+    "${gcc_dir}/math_main.o" "${gcc_dir}/math_ops.o"
+}
+
+# Arguments: output name without magic, ld flag, magic number, objects...
 link_abi() {
-  local -r abi_dir="${BUILD}/abi"
-  link_native "${SYSROOT_457}" "$3" "$4" "${abi_dir}/abi.$1-$2.$4" \
-    "${abi_dir}/$1/abi_main.o" "${abi_dir}/$2/abi_lib.o" \
-    "${abi_dir}/gcc/main_stub.o"
-}
-
-stage_abi_apout() {
-  local path failures=0
-  for path in "${BUILD}"/abi/abi.*-*.04*; do
-    echo "--- apout $(basename "${path}")"
-    APOUT_ROOT="${SYSROOT}" "${SRC}/apout/apout" "${path}" \
-      || failures=$((failures + 1))
-  done
-  ((failures == 0)) || die "ABI test: ${failures} binaries failed under apout"
+  local -r name="$1"
+  local -r flag="$2"
+  local -r magic="$3"
+  shift 3
+  link_native "${SYSROOT_457}" "${flag}" "${magic}" "${name}.${magic}" "$@" \
+    "${BUILD}/abi/main_stub.o"
 }
 
 stage_abi_hardware() {
@@ -313,11 +335,12 @@ stage_abi_hardware() {
   remote run "${HARDWARE_HOST}" "${REMOTE_DIR}" "abi: ok" "${native}" "${files[@]}"
 }
 
-# SIMH uploads go over the console, so this runs only the 0410 builds.
+# SIMH uploads go over the console, so this runs only the -O1 0410 builds and
+# the native baseline.
 stage_abi_guest() {
   command -v pdp11 >/dev/null || die "pdp11 not found: install simh"
   python3 -I "${REPO}/scripts/guest.py" run "${IMAGES}" "abi: ok" \
-    "${BUILD}"/abi/abi.*-*.0410
+    "${BUILD}"/abi/abi.*-O1.0410 "${BUILD}/abi/abi.native-native.0410"
 }
 
 stage_run_apout() {
