@@ -255,16 +255,32 @@ rebuild it on its own. Stage `gcc` builds from scratch.
   `O1` as the default.
 - Rate: about 2 seconds per test.
 - Results: `build/torture-<level>.sum` and `.log`.
-- `-O1` with all five patches, 1692 tests: 1508 tests ran and passed, 27 failed at
-  run time, 40 failed to compile or link, and the rest were unsupported.
-- `pr44468`, `va-arg-17`, and `20100430-1` timed out during the suite but pass
-  alone, cause not established. A single timeout is not yet confirmed.
-  `testserver.py` now gives each test its own file name to rule out reuse of a
-  file that was just executed.
-- `arith-rand-ll` and `920501-6` time out alone too. Not yet known whether they
-  hang or need more than 120 seconds.
-- Open GCC bug: `pr126405` and `pr126405-2` fail with an internal compiler error,
-  from `cmpsi` with a post-increment operand.
+- All five patches, 1692 tests, on `pdp1183`:
+
+| Level | Ran and passed | Failed at run time | Failed to compile | Minutes |
+|-------|----------------|--------------------|-------------------|---------|
+| `-O0` | 1503           | 31                 | 42                | 70      |
+| `-O1` | 1508           | 27                 | 40                | 72      |
+| `-O2` | 1507           | 29                 | 40                | 72      |
+| `-Os` | 1509           | 28                 | 40                | 72      |
+
+- Three of the timeouts in each run are not caused by the test. They occur at run
+  positions 315, about 1022, and about 1292 at every level, on different tests,
+  and those tests pass alone or at other levels. Cause not established. Unique
+  file names did not change this.
+- `arith-rand-ll` and `920501-6` time out at every level and alone. Not yet known
+  whether they hang or need more than 120 seconds.
+- Failures only at `-O0`: `20100805-1`, `960116-1`, `alias-1`, `bf64-1`,
+  `conversion`, `divmod-1`, `pr79043`. Compile failures only at `-O0`:
+  `20030626-1`, `20030626-2`, `960327-1`, `pr61725`.
+- Failures only with optimization: `20010122-1`, `pr17377`, `pr40057`, and at
+  `-O2` and `-Os` only, `pr61306-1`, `pr61306-2`. Not diagnosed.
+- Failures at all levels, not diagnosed: `20010904-1`, `20010904-2`, `20020226-1`,
+  `20020508-1`, `20020619-1`, `991118-1`, `bitfld-3`, `bitfld-5`, `pr35456`,
+  `pr39228`, `pr90025`.
+- Open GCC bug: `pr126405` and `pr126405-2` fail with an internal compiler error
+  at `-O1`, `-O2`, and `-Os`, from `cmpsi` with a post-increment operand. Both pass
+  at `-O0`.
 - The eight `printf` family failures check the return value of `printf`.
 - Status 998 means the program ran past 120 seconds and was interrupted. Status
   999 means it could not be transferred or started.
