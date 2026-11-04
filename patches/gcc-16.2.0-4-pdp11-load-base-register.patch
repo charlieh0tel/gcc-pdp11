@@ -1,0 +1,34 @@
+--- a/gcc/config/pdp11/pdp11.cc
++++ b/gcc/config/pdp11/pdp11.cc
+@@ -635,7 +635,7 @@
+   rtx adjops[2];
+ 
+   pdp11_action action[2];
+-  int i, words;
++  int i, last, words;
+ 
+   words = GET_MODE_BITSIZE (GET_MODE (operands[0])) / 16;
+   adjops[1] = gen_rtx_CONST_INT (HImode, words * 2);
+@@ -657,9 +657,21 @@
+       output_asm_insn ("sub\t%1,%0", adjops);
+     }
+ 
++  /* A register being loaded may also be the base of the source address.
++     Load that word last, so the earlier words still see the address.  Neither
++     word order alone is enough, because the base can be a middle word.  */
++  last = -1;
++  if (REG_P (operands[0]) && MEM_P (operands[1]))
++    for (i = 0; i < words; i++)
++      if (reg_overlap_mentioned_p (exops[i][0], XEXP (operands[1], 0)))
++	last = i;
++
+   /* Do the words.  */
+   for (i = 0; i < words; i++)
+-    output_asm_insn (singlemove_string (exops[i]), exops[i]);
++    if (i != last)
++      output_asm_insn (singlemove_string (exops[i]), exops[i]);
++  if (last >= 0)
++    output_asm_insn (singlemove_string (exops[last]), exops[last]);
+ 
+   /* Check for increment after.  */
+   if (action[0] == inc_after)
