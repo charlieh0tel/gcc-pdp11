@@ -214,6 +214,33 @@ static void test_bitfields()
 	printf("bit-fields done\n");
 }
 
+/* Unaligned whole values must keep value layout, so run-time access must agree
+   with static initializers and with a copy made byte by byte. */
+static void test_packed()
+{
+	static struct pl pl = { 1, 0x12345678L };
+	static struct pll pll = { 1, 0x0123456789abcdefLL };
+	static long aligned_l = 0x12345678L;
+	static long long aligned_ll = 0x0123456789abcdefLL;
+	struct pl pl2 = { 1, 0 };
+	struct pll pll2 = { 1, 0 };
+	struct p32 p322 = { 0x1234, 0 };
+
+	if (get_pl(&pl) != 0x12345678L) bad("pl-read", 0, 0);
+	if (memcmp(&pl.v, &aligned_l, sizeof aligned_l) != 0) bad("pl-layout", 0, 0);
+	set_pl(&pl2, 0x12345678L);
+	if (memcmp(&pl, &pl2, sizeof pl) != 0) bad("pl-write", 0, 0);
+	if (get_pll(&pll) != 0x0123456789abcdefLL) bad("pll-read", 0, 0);
+	if (memcmp(&pll.v, &aligned_ll, sizeof aligned_ll) != 0) bad("pll-layout", 0, 0);
+	set_pll(&pll2, 0x0123456789abcdefLL);
+	if (memcmp(&pll, &pll2, sizeof pll) != 0) bad("pll-write", 0, 0);
+	/* A bit-field of exactly 32 bits has value layout at run time, but a static
+	   initializer writes it low bits first, so only check a round trip. */
+	set_p32(&p322, 0x56789abcUL);
+	if (get_p32(&p322) != 0x56789abcUL || p322.half != 0x1234) bad("p32", 0, 0);
+	printf("packed values done\n");
+}
+
 /* Each single bit test sees only its own bit, in either word. */
 static void test_bits()
 {
@@ -315,6 +342,7 @@ int main()
 	test_bits();
 	test_rotates();
 	test_bitfields();
+	test_packed();
 	test_longlong_math();
 	if (failed == 0)
 		printf("abi: ok\n");

@@ -10,6 +10,17 @@ struct l40 {
 	unsigned long long c : 16;
 };
 
+/* Whole values at unaligned offsets, which have ordinary value layout. */
+struct __attribute__ ((packed)) pl { char c; long v; };
+struct __attribute__ ((packed)) pll { char c; long long v; };
+struct p32 { unsigned half : 16; unsigned long whole : 32 __attribute__ ((packed)); };
+
+extern long get_pl();
+extern void set_pl();
+extern long long get_pll();
+extern void set_pll();
+extern unsigned long get_p32();
+extern void set_p32();
 extern long get_s32b();
 extern void set_s32b();
 extern unsigned long get_u32b();

@@ -245,7 +245,8 @@ rebuild it on its own. Stage `gcc` builds from scratch.
 - `gcc-16.2.0-08-multiword-bit-field-order.patch`, in `gcc/expmed.cc`: run-time
   access to bit-fields wider than a word used a word order that disagreed with
   static initializers. Store and extract agreed with each other, so round trips
-  passed.
+  passed. A whole 32-bit or 64-bit value at a byte boundary, such as a packed
+  `long`, keeps ordinary value layout.
 - `gcc-16.2.0-09-pdp11-bswapsi.patch`: `bswapsi2` had its `mov` operands reversed,
   so it wrote to its source and returned whatever the destination held.
 - `gcc-16.2.0-10-pdp11-multiword-compare-autoinc.patch`: `cbranch` and `cmpsi`
@@ -255,6 +256,9 @@ rebuild it on its own. Stage `gcc` builds from scratch.
 
 ## GCC 16.2.0 open items
 
+- A bit-field of exactly 32 or 64 bits at a byte boundary: a static initializer
+  writes it low bits first, and run-time access uses value layout, so they
+  disagree. Round trips work. This predates the patches. Not patched.
 - Struct return differs from native and is not patched. Native returns a pointer
   to a static struct in `r0`. GCC passes a hidden pointer as the first argument.
   `-fpcc-struct-return` generates the same code. Do not return structs by value

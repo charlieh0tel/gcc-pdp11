@@ -3,6 +3,12 @@
 
 #include "bitfield.h"
 
+long get_pl(p) struct pl *p; { return p->v; }
+void set_pl(p, v) struct pl *p; long v; { p->v = v; }
+long long get_pll(p) struct pll *p; { return p->v; }
+void set_pll(p, v) struct pll *p; long long v; { p->v = v; }
+unsigned long get_p32(p) struct p32 *p; { return p->whole; }
+void set_p32(p, v) struct p32 *p; unsigned long v; { p->whole = v; }
 long get_s32b(p) struct s32 *p; { return p->b; }
 void set_s32b(p, v) struct s32 *p; long v; { p->b = v; }
 unsigned long get_u32b(p) struct u32 *p; { return p->b; }

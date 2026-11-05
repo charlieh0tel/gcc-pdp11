@@ -1,17 +1,39 @@
 --- a/gcc/expmed.cc
 +++ b/gcc/expmed.cc
-@@ -959,6 +959,10 @@
+@@ -893,6 +893,23 @@
+ 				   fieldmode, value, reverse, fallback_p);
+ }
+ 
++/* Return true if a field of BITSIZE bits at BITNUM, wider than a word, has its
++   most significant bits at the lowest address.  That follows the byte order,
++   because bits are numbered from the start of memory.  The exception is a
++   target whose words are big endian and whose bytes are little endian, where a
++   whole integer at a byte boundary is an ordinary value, such as an unaligned
++   member of a packed structure, so it is in word order like any other.  */
++
++static bool
++multiword_high_bits_first (unsigned HOST_WIDE_INT bitsize, poly_uint64 bitnum)
++{
++  if (BYTES_BIG_ENDIAN)
++    return true;
++  return (WORDS_BIG_ENDIAN
++	  && multiple_p (bitnum, BITS_PER_UNIT)
++	  && int_mode_for_size (bitsize, 0).exists ());
++}
++
+ /* Subroutine of store_bit_field_1, with the same arguments, except
+    that BITSIZE and BITNUM are constant.  Handle cases specific to
+    integral modes.  If OP0_MODE is defined, it is the mode of OP0,
+@@ -959,6 +976,8 @@
  	 However, only do that if the value is not BLKmode.  */
  
        const bool backwards = WORDS_BIG_ENDIAN && fieldmode != BLKmode;
-+      /* Bits are numbered from the start of memory when bytes are little
-+	 endian, whatever the word order, so the low bits of the field come
-+	 first unless bytes are big endian.  */
-+      const bool high_bits_first = BYTES_BIG_ENDIAN && fieldmode != BLKmode;
++      const bool high_bits_first
++	= fieldmode != BLKmode && multiword_high_bits_first (bitsize, bitnum);
        const int nwords = (bitsize + (BITS_PER_WORD - 1)) / BITS_PER_WORD;
        rtx_insn *last;
  
-@@ -984,7 +988,7 @@
+@@ -984,7 +1003,7 @@
  	    = MIN (BITS_PER_WORD, bitsize - i * BITS_PER_WORD);
  	  /* Bit offset from the starting bit number in the target.  */
  	  const unsigned int bit_offset
@@ -20,7 +42,7 @@
  	      ? MAX ((int) bitsize - (i + 1) * BITS_PER_WORD, 0)
  	      : i * BITS_PER_WORD;
  
-@@ -993,7 +997,7 @@
+@@ -993,7 +1012,7 @@
  	  if (REG_P (op0) && known_ge (bitnum + bit_offset,
  				       GET_MODE_BITSIZE (GET_MODE (op0))))
  	    {
@@ -29,12 +51,13 @@
  		continue;
  	      /* For forward operation we are finished.  */
  	      return true;
-@@ -1950,7 +1954,7 @@
+@@ -1950,7 +1969,8 @@
  	  unsigned int wordnum
  	    = (backwards ? target_size / UNITS_PER_WORD - i - 1 : i);
  	  /* Offset from start of field in OP0.  */
 -	  unsigned int bit_offset = (backwards ^ reverse
-+	  unsigned int bit_offset = (BYTES_BIG_ENDIAN ^ reverse
++	  unsigned int bit_offset = (multiword_high_bits_first (bitsize, bitnum)
++				     ^ reverse
  				     ? MAX ((int) bitsize - ((int) i + 1)
  					    * BITS_PER_WORD,
  					    0)
