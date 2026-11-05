@@ -217,26 +217,41 @@ In `patches/`, applied by stage `gcc`. All files are in `gcc/config/pdp11/`.
 libgcc must be rebuilt after a compiler change. `make all-target-libgcc` does not
 rebuild it on its own. Stage `gcc` builds from scratch.
 
-- `gcc-16.2.0-1-pdp11-mulhisi3.patch`: the input was tied to the low half of the
+- `gcc-16.2.0-01-pdp11-mulhisi3.patch`: the input was tied to the low half of the
   32-bit pair, such as `r3`, but `mul` was emitted on the even register, such as
   `r2`, so the multiplicand was whatever `r2` held. `long` multiply gave wrong
   results at all four levels.
-- `gcc-16.2.0-2-pdp11-multiword-compare.patch`: `cmp hi; bne L; cmp lo; L: blt`
+- `gcc-16.2.0-02-pdp11-multiword-compare.patch`: `cmp hi; bne L; cmp lo; L: blt`
   applied a signed branch to the low-word comparison. 8 of 14 comparisons in a
   directed test were wrong at `-O1`, and libgcc's `___udivmodsi4` gave wrong
   `long` divide and modulo results, such as `70000000/1000` = 127. `cmpdi` had
   the same bug, and its length estimate was also too short.
-- `gcc-16.2.0-3-pdp11-ac0-default.patch`: GCC returned floating-point values
+- `gcc-16.2.0-03-pdp11-ac0-default.patch`: GCC returned floating-point values
   through a hidden pointer by default, and native code returns them in `fr0`.
   `-mac0` is now the default, and `-mno-ac0` still overrides it.
-- `gcc-16.2.0-4-pdp11-load-base-register.patch`: a multiword load could overwrite
+- `gcc-16.2.0-04-pdp11-load-base-register.patch`: a multiword load could overwrite
   its own address register, as in `mov (r0),r0` then `mov 02(r0),r1`, at `-O0` and
   `-O1`. The word that overwrites the address register is now loaded last.
-- `gcc-16.2.0-5-pdp11-right-shift.patch`: right shifts were expressed as `ashift`
+- `gcc-16.2.0-05-pdp11-right-shift.patch`: right shifts were expressed as `ashift`
   with a negative count, which is undefined in RTL, so optimizers removed valid
   code, as in `20120615-1`. A variable logical right shift by 0 lost bit 0. Byte
   logical shifts went left, and byte arithmetic shifts zero-extended. Right shifts
   now use `ashiftrt` and `lshiftrt`.
+- `gcc-16.2.0-06-single-bit-test-word-order.patch`, in `gcc/expr.cc`: a single bit
+  test of a multiword value used a bit number that ignored word order, so
+  `!(x & 2)` on a `long` tested bit 17.
+- `gcc-16.2.0-07-pdp11-rotate.patch`: rotates used `ashc` with a positive count on
+  an odd register, which is a left shift, not a rotate. All rotates now go right.
+- `gcc-16.2.0-08-multiword-bit-field-order.patch`, in `gcc/expmed.cc`: run-time
+  access to bit-fields wider than a word used a word order that disagreed with
+  static initializers. Store and extract agreed with each other, so round trips
+  passed.
+- `gcc-16.2.0-09-pdp11-bswapsi.patch`: `bswapsi2` had its `mov` operands reversed,
+  so it wrote to its source and returned whatever the destination held.
+- `gcc-16.2.0-10-pdp11-multiword-compare-autoinc.patch`: `cbranch` and `cmpsi`
+  accepted a multiword auto-increment operand that later failed its constraints,
+  an internal compiler error in `pr126405`. Such an operand would also be unsafe,
+  because a multiword compare can stop after one word.
 
 ## GCC 16.2.0 open items
 
