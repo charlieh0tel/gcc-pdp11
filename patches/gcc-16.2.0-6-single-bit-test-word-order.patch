@@ -1,0 +1,18 @@
+--- a/gcc/expr.cc
++++ b/gcc/expr.cc
+@@ -13794,6 +13794,15 @@
+ 
+   if (BYTES_BIG_ENDIAN)
+     bitpos = GET_MODE_BITSIZE (operand_mode) - 1 - bitpos;
++  else if (WORDS_BIG_ENDIAN)
++    {
++      /* extract_bit_field numbers bits in memory order, so with the most
++	 significant word first, the word index counts from the other end.  */
++      int words = GET_MODE_BITSIZE (operand_mode) / BITS_PER_WORD;
++      if (words > 1)
++	bitpos = ((words - 1 - bitnum / BITS_PER_WORD) * BITS_PER_WORD
++		  + bitnum % BITS_PER_WORD);
++    }
+ 
+   inner0 = extract_bit_field (inner0, 1, bitpos, 1, target,
+ 			      operand_mode, mode, 0, NULL);
