@@ -50,6 +50,9 @@ unsigned char c_shr(c, n) unsigned char c; int n; { return (unsigned char)c >> n
 int c_sar(c, n) char c; int n; { return (char)c >> n; }
 /* Compilers turn this into a bit test: only 12, 15, and 17 return 0. */
 int set_test(i) int i; { if (i == 12 || i == 15 || i == 17) return 0; return 1; }
+unsigned bs16(a) unsigned a; { return __builtin_bswap16(a); }
+unsigned long bs32(a) unsigned long a; { return __builtin_bswap32(a); }
+unsigned long long bs64(a) unsigned long long a; { return __builtin_bswap64(a); }
 /* Single bit tests of multiword values, as values and as branches. */
 int nb0(x) long x; { return !(x & 1L); }
 int nb1(x) long x; { return !(x & 2L); }

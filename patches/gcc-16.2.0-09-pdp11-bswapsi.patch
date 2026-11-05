@@ -1,0 +1,13 @@
+--- a/gcc/config/pdp11/pdp11.md
++++ b/gcc/config/pdp11/pdp11.md
+@@ -2206,8 +2206,8 @@
+     exops[0][0] = exops[1][0];
+     exops[1][0] = t;
+ 
+-    output_asm_insn ("mov\t%0,%1", exops[0]);
+-    output_asm_insn ("mov\t%0,%1", exops[1]);
++    output_asm_insn ("mov\t%1,%0", exops[0]);
++    output_asm_insn ("mov\t%1,%0", exops[1]);
+     output_asm_insn ("swab\t%0", exops[0]);
+     output_asm_insn ("swab\t%0", exops[1]);
+     return "";

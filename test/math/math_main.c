@@ -22,7 +22,9 @@ extern long long ll_load();
 extern unsigned char c_shr();
 extern int nb0(), nb1(), nb15(), nb16(), nb17(), nb31();
 extern int tb1(), tb17(), vb1(), vb17(), llb1(), llb33();
-extern unsigned rl1(), rl4(), rr1(), rr4(), rlv(), rrv();
+extern unsigned rl1(), rl4(), rr1(), rr4(), rlv(), rrv(), bs16();
+extern unsigned long bs32();
+extern unsigned long long bs64();
 
 /* Values in ascending order, chosen around word boundaries. */
 static long slong_v[] = {
@@ -246,6 +248,10 @@ static void test_rotates()
 		if (rrv(0x8421U, n) != want_right) bad("rrv", n, 0);
 	}
 	printf("rotates done\n");
+	if (bs16(0x1234U) != 0x3412U) bad("bs16", 0, 0);
+	if (bs32(0x12345678UL) != 0x78563412UL) bad("bs32", 0, 0);
+	if (bs64(0x0123456789abcdefULL) != 0xefcdab8967452301ULL) bad("bs64", 0, 0);
+	printf("byte swaps done\n");
 }
 
 /* Variable and constant-sized shifts, including a count of zero. */
