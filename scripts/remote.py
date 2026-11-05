@@ -84,6 +84,10 @@ def last_output_line(output: bytes) -> str:
     return lines[index - 1]
 
 
+class SessionClosed(GuestError):
+    """The machine closed the telnet connection."""
+
+
 class Telnet:
     """A logged-in shell session; `pending` holds text not yet matched."""
 
@@ -117,7 +121,7 @@ class Telnet:
             except TimeoutError:
                 continue
             if not data:
-                raise GuestError(f"connection closed; tail {self.pending[-300:]!r}")
+                raise SessionClosed(f"connection closed; tail {self.pending[-300:]!r}")
             text, replies = split_telnet(data)
             self.pending += text
             if replies:
@@ -136,6 +140,12 @@ class Telnet:
         # Drop the echoed command line and the marker that ends the output.
         body = output.split(b"\n", 1)[-1]
         return re.sub(END_MARKER + rb"$", b"", body)
+
+    def replace_shell(self, path: str) -> None:
+        """Exec another shell in this session and wait until it responds."""
+        self._type(f"exec {path}")
+        time.sleep(SHELL_START_SECONDS)
+        self.run("true")
 
     def close(self) -> None:
         self._type("exit")

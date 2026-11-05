@@ -22,7 +22,7 @@ import time
 import types
 
 from guest import GuestError
-from remote import DEFAULT_USER, Telnet, ftp_login
+from remote import DEFAULT_USER, SessionClosed, Telnet, ftp_login
 
 # Each test program gets its own file on the machine, named with this prefix and
 # a serial number, so that no test overwrites a file that was just executed.
@@ -71,6 +71,9 @@ class Machine:
         shell = Telnet(self.host, self.user, self.password)
         shell.run(f"cd {self.directory}")
         shell.run("limit coredumpsize 0")
+        # tcsh exits after about 300 commands in one session, so run tests from
+        # the Bourne shell. The core size limit carries over.
+        shell.replace_shell("/bin/sh")
         return shell
 
     def upload(self, path: str) -> None:
@@ -91,12 +94,18 @@ class Machine:
 
     def run(self) -> tuple[bytes, int]:
         """Run the uploaded program and return its output and exit status."""
+        name = self._remote_name()
         if self.shell is None:
             self.shell = self._connect_shell()
-        name = self._remote_name()
-        command = f"chmod 755 {name} ; ./{name} ; echo exit=$status ; rm -f {name}"
+        command = f"chmod 755 {name} ; ./{name} ; echo exit=$? ; rm -f {name}"
         try:
-            raw = self.shell.run(command, RUN_TIMEOUT_SECONDS)
+            try:
+                raw = self.shell.run(command, RUN_TIMEOUT_SECONDS)
+            except SessionClosed as error:
+                # Not the test's fault, so run it once more in a new session.
+                print(f"testserver: {name}: rerun: {error}", file=sys.stderr)
+                self.shell = self._connect_shell()
+                raw = self.shell.run(command, RUN_TIMEOUT_SECONDS)
         except GuestError as error:
             print(f"testserver: {name}: {error}", file=sys.stderr)
             self._interrupt(name)

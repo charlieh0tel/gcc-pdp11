@@ -264,10 +264,13 @@ rebuild it on its own. Stage `gcc` builds from scratch.
 | `-O2` | 1507           | 29                 | 40                | 72      |
 | `-Os` | 1509           | 28                 | 40                | 72      |
 
-- Three of the timeouts in each run are not caused by the test. They occur at run
-  positions 315, about 1022, and about 1292 at every level, on different tests,
-  and those tests pass alone or at other levels. Cause not established. Unique
-  file names did not change this. `pdp1153` at `-O1` hangs at 315, 1028, and 1293.
+- The table includes three false failures per run. `tcsh` on the machine closes
+  the session after about 300 commands, with or without history, and the test
+  server reported that as a timeout. A loop of a trivial program reproduced it
+  with no compiler involved, on the same schedule. Under `/bin/sh`, 700 iterations
+  ran with no dropped session. Which resource `tcsh` exhausts is not established.
+- `scripts/testserver.py` now runs tests under `/bin/sh`, and reruns a test once
+  if the session closes. The table above predates this.
 - `-O1` on `pdp1153` otherwise matches `pdp1183` test for test: 1508 ran and
   passed, 27 failed at run time, 40 failed to compile. Results are in
   `build/results-pdp1153` and `build/results-pdp1183`.
@@ -287,6 +290,8 @@ rebuild it on its own. Stage `gcc` builds from scratch.
 - The eight `printf` family failures check the return value of `printf`.
 - Status 998 means the program ran past 120 seconds and was interrupted. Status
   999 means it could not be transferred or started.
+- `tcsh` 6.00.00 on these machines is not usable for long sessions. See the
+  results below.
 - Checked with programs that call `abort`, call `exit(3)`, and loop forever. All
   three are reported as failures, and the session recovers.
 
