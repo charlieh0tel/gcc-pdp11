@@ -292,10 +292,12 @@ stage_abi_link() {
     -o "${abi_dir}/main_stub.o"
   for level in ${ABI_LEVELS}; do
     mkdir -p "${abi_dir}/gcc-${level}"
-    for source in abi/abi_main abi/abi_lib math/math_main math/math_ops; do
+    for source in abi/abi_main abi/abi_lib math/math_main math/math_ops \
+      math/bitfield_ops; do
       "${cc}" -std=gnu89 "-${level}" -fno-builtin -nostdinc \
         -isystem "${SYSROOT}/usr/include" -isystem "${gcc_include}" \
-        -I"${REPO}/test/abi" -c "${REPO}/test/${source}.c" \
+        -I"${REPO}/test/abi" -I"${REPO}/test/math" \
+        -c "${REPO}/test/${source}.c" \
         -o "${abi_dir}/gcc-${level}/$(basename "${source}").o"
     done
     link_abi_pairs "${abi_dir}" "${level}" -n 0410
@@ -322,7 +324,7 @@ link_abi_pairs() {
   link_abi "${abi_dir}/abi.native-gcc-${level}" "${flag}" "${magic}" \
     "${native_dir}/abi_main.o" "${gcc_dir}/abi_lib.o"
   link_abi "${abi_dir}/abi.math-${level}" "${flag}" "${magic}" \
-    "${gcc_dir}/math_main.o" "${gcc_dir}/math_ops.o"
+    "${gcc_dir}/math_main.o" "${gcc_dir}/math_ops.o" "${gcc_dir}/bitfield_ops.o"
 }
 
 # Arguments: output name without magic, ld flag, magic number, objects...

@@ -2,6 +2,7 @@
    final line as the ABI test so that build.sh can run both the same way. */
 
 #include <stdio.h>
+#include "bitfield.h"
 
 extern int s_lt(), s_le(), s_gt(), s_ge(), s_eq();
 extern int u_lt(), u_le(), u_gt(), u_ge();
@@ -176,6 +177,41 @@ static void test_long_math()
 	printf("long math done\n");
 }
 
+/* Static initializers fix the layout, so run-time reads must agree with them,
+   and a run-time write must leave the same bytes that an initializer would. */
+static void test_bitfields()
+{
+	static struct s32 s = { 5, 0x4abcdL };
+	static struct s32 sn = { 5, -3L };
+	static struct u32 u = { 5, 0xabcdefUL, 9 };
+	static struct w20 w = { 0xabcdeUL, 0x123 };
+	static struct l52 l = { 0x123, 0xFFF000FFF000FLL };
+	static struct l40 m = { 7, 0x123456789aULL, 0xbeef };
+	struct s32 s2 = { 5, 0 };
+	struct u32 u2 = { 5, 0, 9 };
+	struct w20 w2 = { 0, 0x123 };
+	struct l52 l2 = { 0x123, 0 };
+	struct l40 m2 = { 7, 0, 0xbeef };
+
+	if (get_s32b(&s) != 0x4abcdL) bad("s32-read", 0, 0);
+	if (get_s32b(&sn) != -3L) bad("s32-read", 1, 0);
+	if (get_u32b(&u) != 0xabcdefUL) bad("u32-read", 0, 0);
+	if (get_w20a(&w) != 0xabcdeUL) bad("w20-read", 0, 0);
+	if (get_l52b(&l) != (long long)0xFFFFFF000FFF000FULL) bad("l52-read", 0, 0);
+	if (get_l40b(&m) != 0x123456789aULL) bad("l40-read", 0, 0);
+	set_s32b(&s2, 0x4abcdL);
+	if (memcmp(&s, &s2, sizeof s) != 0) bad("s32-write", 0, 0);
+	set_u32b(&u2, 0xabcdefUL);
+	if (memcmp(&u, &u2, sizeof u) != 0) bad("u32-write", 0, 0);
+	set_w20a(&w2, 0xabcdeUL);
+	if (memcmp(&w, &w2, sizeof w) != 0) bad("w20-write", 0, 0);
+	set_l52b(&l2, 0xFFF000FFF000FLL);
+	if (memcmp(&l, &l2, sizeof l) != 0) bad("l52-write", 0, 0);
+	set_l40b(&m2, 0x123456789aULL);
+	if (memcmp(&m, &m2, sizeof m) != 0) bad("l40-write", 0, 0);
+	printf("bit-fields done\n");
+}
+
 /* Each single bit test sees only its own bit, in either word. */
 static void test_bits()
 {
@@ -272,6 +308,7 @@ int main()
 	test_shifts();
 	test_bits();
 	test_rotates();
+	test_bitfields();
 	test_longlong_math();
 	if (failed == 0)
 		printf("abi: ok\n");
