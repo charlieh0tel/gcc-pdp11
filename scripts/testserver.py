@@ -27,7 +27,8 @@ from remote import DEFAULT_USER, SessionClosed, Telnet, ftp_login
 # Each test program gets its own file on the machine, named with this prefix and
 # a serial number, so that no test overwrites a file that was just executed.
 REMOTE_PREFIX = "t"
-RUN_TIMEOUT_SECONDS = 120
+# Some tests legitimately take several minutes, such as 920501-6 at about three.
+RUN_TIMEOUT_SECONDS = 600
 RECOVER_TIMEOUT_SECONDS = 60
 REQUEST_BYTES = 4096
 INTERRUPT = b"\x03"
