@@ -19,6 +19,9 @@ extern int i_sar(), i_shl(), c_sar(), set_test();
 extern long l_load();
 extern long long ll_load();
 extern unsigned char c_shr();
+extern int nb0(), nb1(), nb15(), nb16(), nb17(), nb31();
+extern int tb1(), tb17(), vb1(), vb17(), llb1(), llb33();
+extern unsigned rl1(), rl4(), rr1(), rr4(), rlv(), rrv();
 
 /* Values in ascending order, chosen around word boundaries. */
 static long slong_v[] = {
@@ -173,6 +176,42 @@ static void test_long_math()
 	printf("long math done\n");
 }
 
+/* Each single bit test sees only its own bit, in either word. */
+static void test_bits()
+{
+	if (nb0(1L) != 0 || nb0(0x10000L) != 1) bad("nb0", 0, 0);
+	if (nb1(2L) != 0 || nb1(0x20000L) != 1) bad("nb1", 0, 0);
+	if (nb15(0x8000L) != 0 || nb15(0x80000000L) != 1) bad("nb15", 0, 0);
+	if (nb16(0x10000L) != 0 || nb16(1L) != 1) bad("nb16", 0, 0);
+	if (nb17(0x20000L) != 0 || nb17(2L) != 1) bad("nb17", 0, 0);
+	if (nb31(0x80000000L) != 0 || nb31(0x8000L) != 1) bad("nb31", 0, 0);
+	if (tb1(2L) != 1 || tb1(0x20000L) != 0) bad("tb1", 0, 0);
+	if (tb17(0x20000L) != 1 || tb17(2L) != 0) bad("tb17", 0, 0);
+	if (vb1(2L) != 1 || vb1(0x20000L) != 0) bad("vb1", 0, 0);
+	if (vb17(0x20000L) != 1 || vb17(2L) != 0) bad("vb17", 0, 0);
+	if (llb1(2LL) != 0 || llb1(0x200000000LL) != 1) bad("llb1", 0, 0);
+	if (llb33(0x200000000LL) != 0 || llb33(2LL) != 1) bad("llb33", 0, 0);
+	printf("bit tests done\n");
+}
+
+static void test_rotates()
+{
+	int n;
+
+	if (rl1(0x8001U) != 0x0003U) bad("rl1", 0, 0);
+	if (rl4(0xf001U) != 0x001fU) bad("rl4", 0, 0);
+	if (rr1(0x8001U) != 0xc000U) bad("rr1", 0, 0);
+	if (rr4(0x100fU) != 0xf100U) bad("rr4", 0, 0);
+	for (n = 0; n < 16; n++) {
+		unsigned want_left = (0x8421U << n) | (n ? 0x8421U >> (16 - n) : 0U);
+		unsigned want_right = (0x8421U >> n) | (n ? 0x8421U << (16 - n) : 0U);
+
+		if (rlv(0x8421U, n) != want_left) bad("rlv", n, 0);
+		if (rrv(0x8421U, n) != want_right) bad("rrv", n, 0);
+	}
+	printf("rotates done\n");
+}
+
 /* Variable and constant-sized shifts, including a count of zero. */
 static void test_shifts()
 {
@@ -231,6 +270,8 @@ int main()
 	test_longlong();
 	test_long_math();
 	test_shifts();
+	test_bits();
+	test_rotates();
 	test_longlong_math();
 	if (failed == 0)
 		printf("abi: ok\n");

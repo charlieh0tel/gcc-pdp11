@@ -1,0 +1,125 @@
+--- a/gcc/config/pdp11/pdp11.md
++++ b/gcc/config/pdp11/pdp11.md
+@@ -82,6 +82,8 @@
+ 
+ (define_code_iterator SHF [ashift ashiftrt lshiftrt])
+ (define_code_iterator SHR [ashiftrt lshiftrt])
++(define_code_iterator ROT [rotate rotatert])
++(define_code_attr rot [(rotate "rotl") (rotatert "rotr")])
+ 
+ (define_mode_iterator PDPfp [SF DF])
+ 
+@@ -2212,40 +2214,34 @@
+   }
+   [(set_attr "length" "8,10,12")])
+ 
+-(define_expand "rotrhi3"
+-  [(match_operand:HI 0 "register_operand" "")
+-   (match_operand:HI 1 "register_operand" "")
+-   (match_operand:HI 2 "general_operand" "")]
+-  "TARGET_40_PLUS"
+-  "
+-{
+-  operands[2] = negate_rtx (HImode, operands[2]);
+-  emit_insn (gen_rotlhi3 (operands[0], operands[1], operands[2]));
+-  DONE;
+-}")
+-
+-(define_insn_and_split "rotlhi3"
++;; ashc on an odd register rotates right when the count is negative, but a
++;; positive count is a plain left shift, so every rotate is done to the right.
++;; The rotate direction and a positive count stay in the RTL.  The count ashc
++;; needs appears only in the output.
++(define_insn_and_split "<rot>hi3"
+   [(set (match_operand:HI 0 "register_operand" "=d,d")
+-	(rotate:HI (match_operand:HI 1 "register_operand" "0,0")
+-	           (match_operand:HI 2 "general_operand" "rR,Qi")))]
++	(ROT:HI (match_operand:HI 1 "register_operand" "0,0")
++		(match_operand:HI 2 "nonmemory_operand" "r,i")))
++   (clobber (match_scratch:HI 3 "=&r,X"))]
+   "TARGET_40_PLUS"
+   "#"
+   "&& reload_completed"
+-  [(parallel [(set (match_dup 0)
+-		   (rotate:HI (match_dup 1) (match_dup 2)))
++  [(parallel [(set (match_dup 0) (ROT:HI (match_dup 1) (match_dup 2)))
++	      (clobber (match_dup 3))
+ 	      (clobber (reg:CC CC_REGNUM))])]
+   ""
+-  [(set_attr "length" "2,4")
++  [(set_attr "length" "8,4")
+    (set_attr "base_cost" "8")])
+ 
+-(define_insn "rotlhi3<cc_ccnz>"
++(define_insn "<rot>hi3_nocc"
+   [(set (match_operand:HI 0 "register_operand" "=d,d")
+-	(rotate:HI (match_operand:HI 1 "register_operand" "0,0")
+-		   (match_operand:HI 2 "general_operand" "rR,Qi")))
++	(ROT:HI (match_operand:HI 1 "register_operand" "0,0")
++		(match_operand:HI 2 "nonmemory_operand" "r,i")))
++   (clobber (match_scratch:HI 3 "=&r,X"))
+    (clobber (reg:CC CC_REGNUM))]
+   "TARGET_40_PLUS && reload_completed"
+-  "ashc\t%2,%0"
+-  [(set_attr "length" "2,4")
++  "* return pdp11_output_rotate (operands, <CODE>);"
++  [(set_attr "length" "8,4")
+    (set_attr "base_cost" "8")])
+ 
+ 
+--- a/gcc/config/pdp11/pdp11.cc
++++ b/gcc/config/pdp11/pdp11.cc
+@@ -2201,6 +2201,43 @@
+   return "";
+ }
+ 
++/* Output a 16-bit rotate of an odd register, by a constant or by a register.
++   ashc on an odd register rotates right when the count is negative, so a left
++   rotate by N is done as a right rotate by 16 - N.  Operand 3 is a scratch
++   register for a variable count.  */
++const char *
++pdp11_output_rotate (rtx *operands, enum rtx_code code)
++{
++  rtx ash_ops[2];
++
++  ash_ops[0] = operands[0];
++  if (CONST_INT_P (operands[2]))
++    {
++      HOST_WIDE_INT count = INTVAL (operands[2]) & 15;
++
++      if (count == 0)
++	return "";
++      ash_ops[1] = GEN_INT (code == ROTATE ? count - 16 : -count);
++      output_asm_insn ("ashc\t%1,%0", ash_ops);
++      return "";
++    }
++
++  output_asm_insn ("mov\t%2,%3", operands);
++  if (code == ROTATE)
++    {
++      rtx sub_ops[2];
++
++      sub_ops[0] = GEN_INT (16);
++      sub_ops[1] = operands[3];
++      output_asm_insn ("sub\t%0,%1", sub_ops);
++    }
++  else
++    output_asm_insn ("neg\t%3", operands);
++  ash_ops[1] = operands[3];
++  output_asm_insn ("ashc\t%1,%0", ash_ops);
++  return "";
++}
++
+ /* Output a compare of WORDS-word integers, high word first, leaving condition
+    codes that are valid for both signed and unsigned branches.
+ 
+--- a/gcc/config/pdp11/pdp11-protos.h
++++ b/gcc/config/pdp11/pdp11-protos.h
+@@ -43,6 +43,7 @@
+ extern int pdp11_cmp_length (rtx *, int);
+ extern const char *pdp11_output_multiword_cmp (rtx *, int);
+ extern const char *pdp11_output_right_shift (rtx *, enum rtx_code, machine_mode);
++extern const char *pdp11_output_rotate (rtx *, enum rtx_code);
+ extern bool pushpop_regeq (rtx, int);
+ extern bool pdp11_small_shift (int);
+ 

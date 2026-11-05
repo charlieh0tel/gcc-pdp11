@@ -50,6 +50,26 @@ unsigned char c_shr(c, n) unsigned char c; int n; { return (unsigned char)c >> n
 int c_sar(c, n) char c; int n; { return (char)c >> n; }
 /* Compilers turn this into a bit test: only 12, 15, and 17 return 0. */
 int set_test(i) int i; { if (i == 12 || i == 15 || i == 17) return 0; return 1; }
+/* Single bit tests of multiword values, as values and as branches. */
+int nb0(x) long x; { return !(x & 1L); }
+int nb1(x) long x; { return !(x & 2L); }
+int nb15(x) long x; { return !(x & 0x8000L); }
+int nb16(x) long x; { return !(x & 0x10000L); }
+int nb17(x) long x; { return !(x & 0x20000L); }
+int nb31(x) long x; { return !(x & 0x80000000L); }
+int tb1(x) long x; { if (x & 2L) return 1; return 0; }
+int tb17(x) long x; { if (x & 0x20000L) return 1; return 0; }
+int vb1(x) long x; { _Bool b = (x & 2L) != 0; return b; }
+int vb17(x) long x; { _Bool b = (x & 0x20000L) != 0; return b; }
+int llb1(x) long long x; { return !(x & 2LL); }
+int llb33(x) long long x; { return !(x & 0x200000000LL); }
+/* Rotates, which compilers recognize from this idiom. */
+unsigned rl1(a) unsigned a; { return (a << 1) | (a >> 15); }
+unsigned rl4(a) unsigned a; { return (a << 4) | (a >> 12); }
+unsigned rr1(a) unsigned a; { return (a >> 1) | (a << 15); }
+unsigned rr4(a) unsigned a; { return (a >> 4) | (a << 12); }
+unsigned rlv(a, n) unsigned a; int n; { return (a << (n & 15)) | (a >> (-n & 15)); }
+unsigned rrv(a, n) unsigned a; int n; { return (a >> (n & 15)) | (a << (-n & 15)); }
 int i_mul(a, b) int a, b; { return a * b; }
 int i_div(a, b) int a, b; { return a / b; }
 int i_mod(a, b) int a, b; { return a % b; }
