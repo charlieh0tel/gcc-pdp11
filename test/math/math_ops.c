@@ -77,4 +77,5 @@ int i_mul(a, b) int a, b; { return a * b; }
 int i_div(a, b) int a, b; { return a / b; }
 int i_mod(a, b) int a, b; { return a % b; }
 
+double round_float(d) double d; { return (float)d; }
 void *return_address() { return __builtin_return_address(0); }

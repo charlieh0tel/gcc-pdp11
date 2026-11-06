@@ -25,6 +25,7 @@ extern int tb1(), tb17(), vb1(), vb17(), llb1(), llb33();
 extern unsigned rl1(), rl4(), rr1(), rr4(), rlv(), rrv(), bs16();
 extern unsigned long bs32();
 extern unsigned long long bs64();
+extern double round_float();
 extern void *return_address();
 
 /* Values in ascending order, chosen around word boundaries. */
@@ -332,6 +333,17 @@ static void test_longlong_math()
 	printf("long long math done\n");
 }
 
+/* 1 + 2^-30 is 1 in float, and a register holds it as double unless rounded. */
+static void test_float_round()
+{
+	double d;
+
+	d = 1.0 + 1.0 / 1073741824.0;
+	if (round_float(d) != 1.0) bad("round_float", 0, 0);
+	if (round_float(1.5) != 1.5) bad("round_float", 1, 0);
+	printf("float round done\n");
+}
+
 static void test_return_address()
 {
 	extern char etext[];
@@ -359,6 +371,7 @@ int main()
 	test_bitfields();
 	test_packed();
 	test_longlong_math();
+	test_float_round();
 	test_return_address();
 	if (failed == 0)
 		printf("abi: ok\n");

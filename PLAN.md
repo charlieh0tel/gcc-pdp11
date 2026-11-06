@@ -261,6 +261,10 @@ rebuild it on its own. Stage `gcc` builds from scratch.
 - `gcc-16.2.0-12-pdp11-libgcc-bit-operations.patch`: libgcc lacked `__ffshi2`,
   `__clzhi2`, `__ctzhi2`, `__clrsbhi2`, `__popcounthi2`, and `__parityhi2`, which GCC
   calls for 16-bit `int`.
+- `gcc-16.2.0-13-pdp11-round-float-in-register.patch`: a conversion from `double`
+  to `float` between registers emitted nothing, so `(float)d` and a returned `float`
+  kept double precision and compared unequal to the same value in memory. It now
+  goes through the stack with `stcdf` and `ldcfd`.
 ## GCC 16.2.0 open items
 
 - A bit-field of exactly 32 or 64 bits at a byte boundary: a static initializer

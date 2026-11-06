@@ -1,0 +1,53 @@
+--- a/gcc/config/pdp11/pdp11.md
++++ b/gcc/config/pdp11/pdp11.md
+@@ -724,34 +724,32 @@
+ ;; with a DFmode value.  But even with PROMOTE the compiler
+ ;; doesn't always get that (so we don't use it).  That means
+ ;; a register to register truncate is a NOP.
++;; An accumulator always holds double format, so rounding to float between
++;; registers goes through memory.
+ (define_insn_and_split  "truncdfsf2"
+-  [(set (match_operand:SF 0 "float_nonimm_operand" "=f,R,Q")
+-	(float_truncate:SF (match_operand:DF 1 "register_operand" "0,a,a")))]
++  [(set (match_operand:SF 0 "float_nonimm_operand" "=a,R,Q")
++	(float_truncate:SF (match_operand:DF 1 "register_operand" "a,a,a")))]
+   "TARGET_FPU"
+-  {
+-    gcc_assert (which_alternative == 0);
+-    return "";
+-  }	      
++  "#"
+   "&& reload_completed"
+   [(parallel [(set (match_dup 0) (float_truncate:SF (match_dup 1)))
+ 	      (clobber (reg:CC FCC_REGNUM))])]
+-  "{
+-  if (GET_CODE (operands[0]) == REG && 
+-      GET_CODE (operands[1]) == REG && 
+-      REGNO (operands[0]) == REGNO (operands[1]))
+-    FAIL;
+-  }"
+-  [(set_attr "length" "0,0,0")])
++  ""
++  [(set_attr "length" "4,2,4")])
+ 
+ (define_insn "*truncdfsf2_<fcc_cc>"
+-  [(set (match_operand:SF 0 "float_nonimm_operand" "=R,Q")
+-	(float_truncate:SF (match_operand:DF 1 "register_operand" "a,a")))
++  [(set (match_operand:SF 0 "float_nonimm_operand" "=a,R,Q")
++	(float_truncate:SF (match_operand:DF 1 "register_operand" "a,a,a")))
+    (clobber (reg:CC FCC_REGNUM))]
+   "TARGET_FPU && reload_completed"
+-   "{stcdf|movfo}\t%1,%0"
+-  [(set_attr "length" "2,4")])
++  {
++    if (which_alternative == 0)
++      return "{stcdf|movfo}\t%1,-(sp)\n\t{ldcfd|movof}\t(sp)+,%0";
++    return "{stcdf|movfo}\t%1,%0";
++  }
++  [(set_attr "length" "4,2,4")])
++
+ 
+-
+ ;;- zero extension instruction
+ 
+ (define_insn_and_split "zero_extendqihi2"
