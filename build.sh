@@ -11,7 +11,8 @@
 # Stages that use real machines run only when named, in this order:
 #   sysroot_457 hello_457 run_hardware abi_native abi_link abi_hardware
 #   abi_guest torture
-# They need PDP11_PASSWORD. Optional settings:
+# They need PDP11_PASSWORD. Stage torture_simh runs the torture tests on SIMH
+# instead, using the sysroot_457 files. Optional settings:
 #   PDP11_USER        account (default ch)
 #   PDP11_HOST        machine for fetching and native compiles
 #   PDP11_HOSTS       machines that run_hardware uses
@@ -337,11 +338,14 @@ link_abi() {
     "${BUILD}/abi/main_stub.o"
 }
 
-# Run GCC's execute tests on a real machine through DejaGnu. PDP11_TORTURE_TESTS
-# selects them, such as "execute.exp=2000*". PDP11_TORTURE_LEVEL sets the
-# optimization level, such as O2, with O1 as the default. Results are saved as
-# build/torture-<level>.sum and .log.
-stage_torture() {
+# Run GCC's execute tests through DejaGnu. The server to start is the rest of
+# the arguments, and the socket is added as its last. PDP11_TORTURE_TESTS selects
+# tests, such as "execute.exp=2000*". PDP11_TORTURE_LEVEL sets the optimization
+# level, such as O2, with O1 as the default. Results are saved as
+# build/<name>-<level>.sum and .log.
+run_torture() {
+  local -r name="$1"
+  shift
   local -r level="${PDP11_TORTURE_LEVEL:-O1}"
   local -r lib="${BUILD}/torture-lib"
   local -r socket="${BUILD}/torture.socket"
@@ -352,8 +356,8 @@ stage_torture() {
     "${SYSROOT_457}/cross/libm.a" "${lib}/"
   "${TOOLS}/bin/${TARGET}-gcc" -std=gnu89 -O1 -c "${REPO}/test/main_stub.c" \
     -o "${lib}/main_stub.o"
-  python3 "${REPO}/scripts/testserver.py" serve "${HARDWARE_HOST}" \
-    "${REMOTE_DIR}" "${socket}" &
+  rm -f "${socket}"
+  "$@" "${socket}" &
   server_pid=$!
   # Stop the server even if the tests fail or the stage is interrupted.
   # shellcheck disable=SC2064
@@ -372,13 +376,34 @@ stage_torture() {
       PDP11_TORTURE_SERVER="${REPO}/scripts/testserver.py" \
       PDP11_TORTURE_SOCKET="${socket}" \
       make check-gcc RUNTESTFLAGS="--target_board=pdp11-2bsd ${tests}"
-  ) >"${BUILD}/torture.log" 2>&1 || status=$?
+  ) >"${BUILD}/${name}.log" 2>&1 || status=$?
   kill "${server_pid}" 2>/dev/null || true
   trap - EXIT
-  cp "${BUILD}/gcc/gcc/testsuite/gcc/gcc.sum" "${BUILD}/torture-${level}.sum"
-  cp "${BUILD}/gcc/gcc/testsuite/gcc/gcc.log" "${BUILD}/torture-${level}.log"
-  tail -15 "${BUILD}/torture-${level}.sum"
+  cp "${BUILD}/gcc/gcc/testsuite/gcc/gcc.sum" "${BUILD}/${name}-${level}.sum"
+  cp "${BUILD}/gcc/gcc/testsuite/gcc/gcc.log" "${BUILD}/${name}-${level}.log"
+  tail -15 "${BUILD}/${name}-${level}.sum"
   return "${status}"
+}
+
+stage_torture() {
+  run_torture torture python3 "${REPO}/scripts/testserver.py" serve \
+    "${HARDWARE_HOST}" "${REMOTE_DIR}"
+}
+
+# Run the same tests on SIMH, in a scratch copy of the kit image. The driver
+# refuses a drive with no label, so the transfer disk starts with the first
+# blocks of the system disk.
+stage_torture_simh() {
+  local -r image="${BUILD}/torture-simh"
+  command -v pdp11 >/dev/null || die "pdp11 not found: install simh"
+  rm -rf "${image}"
+  mkdir -p "${image}"
+  cp "${IMAGES}/${DISK}" "${image}/${DISK}"
+  cp "${REPO}/scripts/simh-torture.ini" "${image}/simh.ini"
+  dd if="${IMAGES}/${DISK}" of="${image}/transfer.dsk" bs=512 count=2 status=none
+  truncate --reference="${IMAGES}/${DISK}" "${image}/transfer.dsk"
+  run_torture torture-simh python3 "${REPO}/scripts/simhserver.py" serve \
+    "${image}"
 }
 
 stage_abi_hardware() {

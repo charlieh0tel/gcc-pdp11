@@ -20,6 +20,7 @@ import socket
 import sys
 import time
 import types
+from typing import Protocol
 
 from guest import GuestError
 from remote import DEFAULT_USER, SessionClosed, Telnet, ftp_login
@@ -45,6 +46,14 @@ def split_program_output(output: bytes) -> tuple[bytes, int | None]:
         return output, None
     last = matches[-1]
     return output[: last.start()], int(last.group(1))
+
+
+class ProgramRunner(Protocol):
+    """A machine that takes one program at a time."""
+
+    def upload(self, path: str) -> None: ...
+
+    def run(self) -> tuple[bytes, int]: ...
 
 
 class Machine:
@@ -129,7 +138,7 @@ class Machine:
             self.shell = None
 
 
-def serve(machine: Machine, socket_path: str) -> None:
+def serve(machine: ProgramRunner, socket_path: str) -> None:
     """Handle one request at a time, because the machine runs one test at a time."""
     if os.path.exists(socket_path):
         os.unlink(socket_path)
