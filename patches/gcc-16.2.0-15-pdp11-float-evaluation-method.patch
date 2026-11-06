@@ -1,0 +1,36 @@
+--- a/gcc/config/pdp11/pdp11.cc
++++ b/gcc/config/pdp11/pdp11.cc
+@@ -174,6 +174,7 @@
+ 
+ static bool pdp11_scalar_mode_supported_p (scalar_mode);
+ static void pdp11_note_float_use (void);
++static enum flt_eval_method pdp11_excess_precision (enum excess_precision_type);
+ 
+ /* Initialize the GCC target structure.  */
+ #undef TARGET_ASM_BYTE_OP
+@@ -267,6 +268,9 @@
+ #undef  TARGET_ASM_FILE_END
+ #define TARGET_ASM_FILE_END pdp11_file_end
+ 
++#undef  TARGET_C_EXCESS_PRECISION
++#define TARGET_C_EXCESS_PRECISION pdp11_excess_precision
++
+ #undef  TARGET_EXPAND_TO_RTL_HOOK
+ #define TARGET_EXPAND_TO_RTL_HOOK pdp11_note_float_use
+ 
+@@ -2515,6 +2519,15 @@
+     fprintf (asm_out_file, "\t.enabl\tlsb,reg\n\n");
+ }
+ 
++/* Implement TARGET_C_EXCESS_PRECISION.  The floating point unit stays in double
++   mode, so float expressions are evaluated in double.  Assignments, casts, and
++   returns round to float.  */
++static enum flt_eval_method
++pdp11_excess_precision (enum excess_precision_type)
++{
++  return FLT_EVAL_METHOD_PROMOTE_TO_DOUBLE;
++}
++
+ /* Whether a function in this file uses floating point.  */
+ static bool pdp11_float_used;
+ 

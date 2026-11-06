@@ -271,6 +271,11 @@ rebuild it on its own. Stage `gcc` builds from scratch.
   emits it. A program using floating point with `-nostdlib` must define `fltused`.
   Text of a program printing doubles: GCC 4124 bytes, native 4126. Programs with no
   floating point are unchanged.
+- `gcc-16.2.0-15-pdp11-float-evaluation-method.patch`: `FLT_EVAL_METHOD` is now 1,
+  as the unit stays in double mode. Float expressions evaluate in double, and only
+  assignments, casts, and returns round. In a test file, this is 130 bytes of text
+  against 148 with rounding after each operation. `920710-1` now fails: it needs
+  `16777217L` to be rounded to `float` in a comparison, which this method does not do.
 ## GCC 16.2.0 open items
 
 - A bit-field of exactly 32 or 64 bits at a byte boundary: a static initializer
