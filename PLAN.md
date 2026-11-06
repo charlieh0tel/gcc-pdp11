@@ -199,8 +199,8 @@ giving four pairings of `abi_main.c` and `abi_lib.c`. Native objects come from
 `cc -O -c` on `pdp1183` and link against the patch level 457 libc. GCC uses
 `-std=gnu89` at `-O0`, `-O1`, `-O2`, and `-Os`. `test/math/` is GCC only.
 
-Results with the GCC patches, on `pdp1183`, as 0410 and 0411. SIMH gives the same
-result for the `-O1` 0410 builds and the native baseline.
+Results with all 15 GCC patches, as 0410 and 0411. `pdp1183` and `pdp1153` give the
+same result, each with native objects it compiled.
 
 | Binary                              | Result                                 |
 |-------------------------------------|----------------------------------------|
@@ -282,6 +282,7 @@ rebuild it on its own. Stage `gcc` builds from scratch.
   assignments, casts, and returns round. In a test file, this is 130 bytes of text
   against 148 with rounding after each operation. `920710-1` now fails: it needs
   `16777217L` to be rounded to `float` in a comparison, which this method does not do.
+
 ## GCC 16.2.0 open items
 
 - A bit-field of exactly 32 or 64 bits at a byte boundary: a static initializer
@@ -309,36 +310,42 @@ rebuild it on its own. Stage `gcc` builds from scratch.
   `PDP11_TORTURE_LEVEL` sets the level, with `O1` as the default.
 - Status 998 means the program ran past 600 seconds and was stopped. Status 999
   means it could not be transferred or started.
-- Results with all ten patches, 1692 tests, on `pdp1183`, clean rebuild:
+- Results with all 15 patches, clean rebuild. Of 1692 test files, 117 report
+  unsupported. `pdp1183`, `pdp1153`, and SIMH on an 11/83 model give the same result
+  for every test at every level:
 
-| Level | Ran and passed | Failed at run time | Failed to compile | Internal errors | Minutes |
-|-------|----------------|--------------------|-------------------|-----------------|---------|
-| `-O0` | 1517           | 17                 | 42                | 0               | 80      |
-| `-O1` | 1522           | 15                 | 38                | 0               | 77      |
-| `-O2` | 1523           | 15                 | 38                | 0               | 79      |
-| `-Os` | 1525           | 14                 | 38                | 0               | 76      |
+| Level | Ran and passed | Failed at run time | Failed to compile | Internal errors | `.sum` pass/fail/unresolved | Minutes, hardware |
+|-------|----------------|--------------------|-------------------|-----------------|-----------------------------|-------------------|
+| `-O0` | 1533           | 18                 | 25                | 0               | 3084/43/25                  | 81 to 82          |
+| `-O1` | 1535           | 15                 | 25                | 0               | 3085/40/25                  | 78                |
+| `-O2` | 1536           | 15                 | 25                | 0               | 3087/40/25                  | 78                |
+| `-Os` | 1537           | 15                 | 25                | 0               | 3089/40/25                  | 78 to 79          |
 
-- No test needed a session rerun. Per-level `.sum` totals: `-O0` 3051 pass, 59
-  fail, 42 unresolved; `-O1` 3059, 53, 38; `-O2` 3061, 53, 38; `-Os` 3064, 52, 38.
-- SIMH on an 11/83 model, 11 to 12 minutes per level, gives the same result for
-  every test at every level, except `doloop-2`, which failed in a SIMH run that
-  used the installed `pdp11-aout-gcc`. That compiler searches the native headers
-  before its own. Native `USHRT_MAX` is `65535`, which is `long` with 16-bit `int`,
-  so `USHRT_MAX + 1U` is 65536. With `xgcc`, as in both stages, it passes.
-- Failures at run time, all levels: `20010904-1`, `20010904-2`, `20020619-1`,
-  `pr35456`, `pr39228`, and the `printf` family (`fprintf-1`, `fprintf-chk-1`,
-  `printf-1`, `printf-chk-1`, `vfprintf-1`, `vfprintf-chk-1`, `vprintf-1`,
-  `vprintf-chk-1`), which check `printf`'s return value. Native `printf` returns 0.
-- Failures only with optimization: `20010122-1` (all three levels), `pr17377`
-  (`-O1`, `-O2`). `__builtin_return_address(0)` reads `2(sp)` in a frameless
-  function.
-- Failures only at `-O0`: `alias-1`, `conversion`, `divmod-1`, `pr79043`.
-- Compile failures only at `-O0`: `20030626-1`, `20030626-2`, `960327-1`,
-  `pr61725`.
-- `builtin-bitops-1` and `ffs-2` do not link: libgcc lacks `__ffshi2`, `__clzhi2`,
-  `__ctzhi2`, `__clrsbhi2`, `__popcounthi2`, and `__parityhi2`.
-- `_cleanup` is multiply defined, by `findiop.o` and `fakcu.o`, in some `-O0` links.
-  Not diagnosed.
+- SIMH takes 12 minutes per level.
+- An installed `pdp11-aout-gcc` searches the native headers before its own. Native
+  `USHRT_MAX` is `65535`, which is `long` with 16-bit `int`, so `USHRT_MAX + 1U` is
+  65536 and `doloop-2` fails. With `xgcc`, as in both stages, it passes.
+- Failures at run time, all levels:
+  - Native `printf` returns 0: `fprintf-1`, `fprintf-chk-1`, `printf-1`,
+    `printf-chk-1`, `vfprintf-1`, `vfprintf-chk-1`, `vprintf-1`, `vprintf-chk-1`,
+    `pr79327`.
+  - The test needs a format or layout the target lacks: `pr35456` (signed zero),
+    `pr39228` (infinity), `20010904-1` and `20010904-2` (alignment above 2),
+    `20020619-1` (accepts only big-endian or little-endian `long`).
+  - `FLT_EVAL_METHOD` 1: `920710-1`.
+- Failures at run time, `-O0` only: `alias-1` and `pr79043` store a 4-byte `float`
+  through a pointer to a 2-byte `int`, which overwrites the next variable, `ptr`.
+  `divmod-1` depends on `-32768 / -1`, which overflows.
+- Compile failures, all levels:
+  - `uint64_t` or `stdint.h`: `20120111-1`, `pr103209`, `pr123625`.
+  - `scalar_storage_order`: `20230630-2`, `20230630-4`, `pr86659-1`, `pr86659-2`,
+    `pr87623`.
+  - Alignment above 2: `pr122000`, `pr68532`, `pr77718`, `pr91597`, `pr92904`,
+    `struct-cpy-1`.
+  - Native headers: `930513-1`, `pr41463`, `pr58831`, `stkalign`, `strcmp-1`,
+    `strlen-1`, `strncmp-1`, `pr117432`.
+  - Missing library functions: `991112-1` (`isprint`), `pr44683` (`copysign`),
+    `pr78622` (`snprintf`).
 - `-msoft-float` makes `cc1` recurse until it crashes. Not supported here.
 - `tcsh` 6.00.00 on these machines closes a session after about 300 commands,
   which is why tests run under `/bin/sh`. Which resource it exhausts is not
