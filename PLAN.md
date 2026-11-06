@@ -374,5 +374,6 @@ Not started. Compiler bugs come first. Not picolibc.
 - Patch level 457 headers: `dl/pl457/2.11BSD-pl457-usr-include.tar`, SHA-256
   `4fad8ade1b95494e7ac37b706d1470938faf77cd3221b29f9a9363183a8ad0ee`, from TUHS
   tape 457. All 253 `.h` files reachable through its `usr/include` match `pdp1183`
-  by BSD `sum`. Against patch level 447, only `sys/mount.h` differs. Not yet in
-  `build.sh`.
+  by BSD `sum`. Against patch level 447, only `sys/mount.h` differs. Not fetched by
+  `build.sh`: put the tar in `dl/pl457/`. Stage `sysroot_457` checks it and unpacks it
+  into `sysroot-457`.

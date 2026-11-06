@@ -58,6 +58,8 @@ readonly DISK_SHA256="570ef17586bc1ee6ac72a752db9eea4f8aa944a59d4b03869c3bf71178
 readonly CRT0_457_SHA256="adc38ddc43a2b923aa7bc95debb5d499f94b5353a2ef358df567baa4437276aa"
 readonly LIBC_457_SHA256="cb09eb8a24c96dc43de6e5506cacb56635d6f59fc95cf5d24140e57d954705c6"
 readonly LIBM_457_SHA256="7a074b2a8702adf0f4f055a614134ceae2c5881ddf5def2d130358141ecd7e4f"
+readonly INCLUDE_457_TAR="2.11BSD-pl457-usr-include.tar"
+readonly INCLUDE_457_SHA256="4fad8ade1b95494e7ac37b706d1470938faf77cd3221b29f9a9363183a8ad0ee"
 
 readonly ALL_STAGES=(fetch binutils gcc apout image sysroot check_bfd libc hello
   run_apout run_guest)
@@ -255,6 +257,9 @@ stage_sysroot_457() {
     "${SYSROOT_457}/cross/"
   index_libc "${SYSROOT_457}/cross/libc.a"
   "${TOOLS}/bin/${TARGET}-ranlib" "${SYSROOT_457}/cross/libm.a"
+  hash_matches "${DL}/pl457/${INCLUDE_457_TAR}" "${INCLUDE_457_SHA256}" \
+    || die "${DL}/pl457/${INCLUDE_457_TAR}: missing or not the expected file"
+  tar xf "${DL}/pl457/${INCLUDE_457_TAR}" -C "${SYSROOT_457}"
 }
 
 stage_hello_457() {
