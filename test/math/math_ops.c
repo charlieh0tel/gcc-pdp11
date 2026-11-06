@@ -76,3 +76,5 @@ unsigned rrv(a, n) unsigned a; int n; { return (a >> (n & 15)) | (a << (-n & 15)
 int i_mul(a, b) int a, b; { return a * b; }
 int i_div(a, b) int a, b; { return a / b; }
 int i_mod(a, b) int a, b; { return a % b; }
+
+void *return_address() { return __builtin_return_address(0); }

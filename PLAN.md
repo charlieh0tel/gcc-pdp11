@@ -254,7 +254,10 @@ rebuild it on its own. Stage `gcc` builds from scratch.
   accepted a multiword auto-increment operand that later failed its constraints,
   an internal compiler error in `pr126405`. Such an operand would also be unsafe,
   because a multiword compare can stop after one word.
-
+- `gcc-16.2.0-11-pdp11-return-address.patch`: `__builtin_return_address(0)` read
+  `2(sp)` in a function with no frame pointer. It now reads just below the
+  arguments. A count above 0 follows the frame pointer chain, which is right only
+  for a caller that saves no registers other than `r5`.
 ## GCC 16.2.0 open items
 
 - A bit-field of exactly 32 or 64 bits at a byte boundary: a static initializer

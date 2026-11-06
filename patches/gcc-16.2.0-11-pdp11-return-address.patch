@@ -1,0 +1,17 @@
+--- a/gcc/config/pdp11/pdp11.h
++++ b/gcc/config/pdp11/pdp11.h
+@@ -387,6 +387,14 @@
+ #define INITIAL_ELIMINATION_OFFSET(FROM, TO, OFFSET) \
+   ((OFFSET) = pdp11_initial_elimination_offset ((FROM), (TO)))
+ 
++/* The return address is just below the arguments, with or without a frame
++   pointer.  An outer frame can only be reached through the frame pointer chain,
++   and its saved r5 is at the frame pointer only if it saves no other registers.  */
++#define RETURN_ADDR_RTX(COUNT, FRAME)					\
++  gen_frame_mem (Pmode, (COUNT) == 0					\
++		 ? plus_constant (Pmode, arg_pointer_rtx, -UNITS_PER_WORD) \
++		 : plus_constant (Pmode, (FRAME), UNITS_PER_WORD))
++
+ 
+ /* Addressing modes, and classification of registers for them.  */
+ 

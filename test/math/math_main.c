@@ -25,6 +25,7 @@ extern int tb1(), tb17(), vb1(), vb17(), llb1(), llb33();
 extern unsigned rl1(), rl4(), rr1(), rr4(), rlv(), rrv(), bs16();
 extern unsigned long bs32();
 extern unsigned long long bs64();
+extern void *return_address();
 
 /* Values in ascending order, chosen around word boundaries. */
 static long slong_v[] = {
@@ -331,6 +332,20 @@ static void test_longlong_math()
 	printf("long long math done\n");
 }
 
+static void test_return_address()
+{
+	extern char etext[];
+	void *first, *second;
+
+	/* Two call sites give two different addresses in the text segment. */
+	first = return_address();
+	second = return_address();
+	if (first == second) bad("return_address", 0, 0);
+	if (first == 0 || (char *)first >= etext) bad("return_address", 1, 0);
+	if (second == 0 || (char *)second >= etext) bad("return_address", 2, 0);
+	printf("return address done\n");
+}
+
 int main()
 {
 	setbuf(stdout, (char *)0);
@@ -344,6 +359,7 @@ int main()
 	test_bitfields();
 	test_packed();
 	test_longlong_math();
+	test_return_address();
 	if (failed == 0)
 		printf("abi: ok\n");
 	else
