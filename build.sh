@@ -11,7 +11,8 @@
 # Stages that use real machines run only when named, in this order:
 #   sysroot_457 hello_457 run_hardware abi_native abi_link abi_hardware
 #   abi_guest torture
-# They need PDP11_PASSWORD. Stage torture_simh runs the torture tests on SIMH
+# They need PDP11_PASSWORD. Stage compat needs sysroot_457, and compat_test also
+# uses a real machine. Stage torture_simh runs the torture tests on SIMH
 # instead, using the sysroot_457 files. Optional settings:
 #   PDP11_USER        account (default ch)
 #   PDP11_HOST        machine for fetching and native compiles
@@ -60,6 +61,15 @@ readonly LIBC_457_SHA256="cb09eb8a24c96dc43de6e5506cacb56635d6f59fc95cf5d24140e5
 readonly LIBM_457_SHA256="7a074b2a8702adf0f4f055a614134ceae2c5881ddf5def2d130358141ecd7e4f"
 readonly INCLUDE_457_TAR="2.11BSD-pl457-usr-include.tar"
 readonly INCLUDE_457_SHA256="4fad8ade1b95494e7ac37b706d1470938faf77cd3221b29f9a9363183a8ad0ee"
+
+# Members of libcompat.a, in archive order. Those with floating point reference
+# fltused, so they come before fltfmt, which defines it. GNU ld pulls members in
+# one pass through the archive, so a program with no fltused reference pulls vfmt
+# and then satisfies __fmt_float from nofltfmt, not fltfmt.
+readonly COMPAT_MEMBERS=(math strtod difftime fltfmt vfmt nofltfmt asprintf assert
+  ctype exit fopen getline locale stdio stdlib string strtoll termios time unistd
+  wrap)
+readonly COMPAT_DRIVER="${TOOLS}/bin/pdp11-2bsd-cc"
 
 readonly ALL_STAGES=(fetch binutils gcc apout image sysroot check_bfd libc hello
   run_apout run_guest)
@@ -356,6 +366,71 @@ link_abi() {
   shift 3
   link_native "${SYSROOT_457}" "${flag}" "${magic}" "${name}.${magic}" "$@" \
     "${BUILD}/abi/main_stub.o"
+}
+
+# Build libcompat.a and the driver that uses it with the ISO headers. The driver
+# links 0411 by default. -Wl,-n gives 0410.
+stage_compat() {
+  local -r compat_dir="${BUILD}/compat"
+  local -r specs="${compat_dir}/2bsd.specs"
+  local -r cc="${TOOLS}/bin/${TARGET}-gcc"
+  local -a objects=()
+  local gcc_include member
+  gcc_include="$("${cc}" -print-file-name=include)"
+  rm -rf "${compat_dir}"
+  mkdir -p "${compat_dir}"
+  cat > "${specs}" << EOF
+*startfile:
+${SYSROOT_457}/lib/crt0.o
+
+*endfile:
+
+
+*link:
+-z -L${compat_dir} -L${SYSROOT_457}/cross
+
+*link_gcc_c_sequence:
+-lcompat -lc -lgcc -lc -lcompat
+EOF
+  cat > "${COMPAT_DRIVER}" << EOF
+#!/bin/sh
+exec "${cc}" -specs="${specs}" -nostdinc -isystem "${REPO}/compat/include" \
+  -isystem "${gcc_include}" -idirafter "${SYSROOT_457}/usr/include" "\$@"
+EOF
+  chmod +x "${COMPAT_DRIVER}"
+  for member in "${COMPAT_MEMBERS[@]}"; do
+    "${COMPAT_DRIVER}" -Os -Wall -Wextra -Werror -I"${REPO}/compat/lib" \
+      -c "${REPO}/compat/lib/${member}.c" -o "${compat_dir}/${member}.o"
+    objects+=("${compat_dir}/${member}.o")
+  done
+  "${TOOLS}/bin/${TARGET}-ar" rcs "${compat_dir}/libcompat.a" "${objects[@]}"
+}
+
+# Build the compat test at each optimization level as 0410 and 0411, check which
+# programs get real floating point output, and run the test on a real machine.
+stage_compat_test() {
+  local -r test_dir="${BUILD}/compat/test"
+  local -r source="${REPO}/test/compat"
+  local -a files=()
+  local level
+  rm -rf "${test_dir}"
+  mkdir -p "${test_dir}"
+  for level in ${ABI_LEVELS}; do
+    "${COMPAT_DRIVER}" "-${level}" -Wall -Wextra -Werror -Wl,-n \
+      -o "${test_dir}/compat-${level}.0410" "${source}/compat_test.c" -lm
+    "${COMPAT_DRIVER}" "-${level}" -Wall -Wextra -Werror \
+      -o "${test_dir}/compat-${level}.0411" "${source}/compat_test.c" -lm
+    files+=("${test_dir}/compat-${level}.0410" "${test_dir}/compat-${level}.0411")
+  done
+  "${COMPAT_DRIVER}" -Os -o "${test_dir}/nofloat" "${source}/compat_nofloat.c"
+  "${TOOLS}/bin/${TARGET}-nm" "${test_dir}/compat-Os.0411" | grep -q ' _ecvt$' \
+    || die "compat test has no floating point output"
+  if "${TOOLS}/bin/${TARGET}-nm" "${test_dir}/nofloat" | grep -q ' _ecvt$'; then
+    die "program with no floating point links floating point output"
+  fi
+  files+=("${test_dir}/nofloat")
+  remote put "${HARDWARE_HOST}" "${REMOTE_DIR}" "${files[@]}"
+  remote run "${HARDWARE_HOST}" "${REMOTE_DIR}" "compat: ok" "${files[@]}"
 }
 
 # Run GCC's execute tests through DejaGnu. The server to start is the rest of

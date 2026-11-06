@@ -370,13 +370,50 @@ rebuild it on its own. Stage `gcc` builds from scratch.
 
 ## Modern C headers
 
-Not started. Compiler bugs come first. Not picolibc.
+`compat/include` has ISO and POSIX headers, and `compat/lib` has the add-on library
+`libcompat.a`. Stage `compat` builds them after `sysroot_457`, and writes the driver
+`tools/bin/pdp11-2bsd-cc`. C23 is the default, and all headers are prototyped. The
+driver links 0411, or 0410 with `-Wl,-n`, in the order
+`crt0.o objects -lcompat -lc -lgcc -lc -lcompat`. Not picolibc.
 
-- Prototyped ISO headers, using GCC's `stddef.h`, `stdarg.h`, `stdint.h`,
-  `stdbool.h`, `limits.h`, and `float.h`, with the patch level 457 `sys/*`.
-- Add-on library: `snprintf`, `vsnprintf`, `atexit` with a replacement `exit`,
-  `getline`, `printf` returning a count, `div`, `ldiv`, struct-return wrappers, and
-  a minimal `termios.h` over `TIOCGETP` and `TIOCSETP`.
+- Search order: `compat/include`, GCC's headers, then the patch level 457 headers.
+  GCC's `stddef.h`, `stdarg.h`, `stdbool.h`, and `float.h` are used as they are.
+- Native header problems the shims handle:
+  - `sys/types.h`: `size_t` is `unsigned int`, and GCC's is `short unsigned int`.
+  - `sys/ioctl.h`: `('x'<<8)` needs K&R substitution inside a character constant.
+    Under ISO C, every request would use group `x`.
+  - `sys/param.h`: `machine/machparam.h` defines `ULONG_MAX` as `0x7fffffff`.
+  - `limits.h`: `USHRT_MAX` is decimal, so it has type `long`.
+  - `stdint.h`: no 64-bit, least, or fast types, and no limits.
+  - `ctype.h`: `toupper` and `tolower` change any character.
+  - `signal.h`: handlers are `int (*)()`, which C23 reads as taking no arguments.
+  - `sys/wait.h`: status macros take a `union wait`.
+- Added or replaced in `libcompat.a`:
+  - Replaced: the `printf` family, which returns a count and handles `%lld`, `%zu`,
+    `%td`, and `%jd`. `exit`, with `atexit`. `fopen`, `freopen`, and `fdopen`, because
+    native code ignores `+` after `b`.
+  - Added: `snprintf`, `vsnprintf`, `asprintf`, `vasprintf`, `getline`, `getdelim`,
+    `strtod`, `strtoll`, `strtoull`, `atoll`, `div`, `ldiv`, `lldiv`, `labs`, `llabs`,
+    `bsearch`, `reallocarray`, `putenv`, `fgetpos`, `fsetpos`, `remove`, `raise`,
+    `getcwd`, `sysconf`, `stpcpy`, `strlcpy`, `strlcat`, `strnlen`, `strndup`,
+    `strtok_r`, `strcoll`, `strxfrm`, `fmod`, `trunc`, `round`, `copysign`, `clock`,
+    `difftime`, `mktime`, `clock_gettime`, `nanosleep`, `setlocale`, `localeconv`, and
+    function forms of the `ctype.h` and `stdio.h` macros.
+  - Wrappers for struct return: `dbm_fetch`, `dbm_firstkey`, `dbm_nextkey`,
+    `inet_makeaddr`.
+  - `termios.h` over `TIOCGETP`, `TIOCSETP`, `TIOCSETN`, `TIOCGETC`, and `TIOCSETC`.
+- Limits: `VMIN` and `VTIME` are stored, and `read` ignores them. Native `malloc(0)`
+  returns null. `copysign` sees no negative zero, which the format lacks. Not
+  provided: `vscanf`, `vfscanf`, `vsscanf`, wide character functions,
+  `getopt_long`, `realpath`, `basename`, `dirname`, and `float` math such
+  as `sqrtf`.
+- Floating point output: a program referencing `fltused` pulls `fltfmt.o`. Others
+  pull `nofltfmt.o`, which prints `?`, as native does. `COMPAT_MEMBERS` in `build.sh`
+  sets the required archive order. `vfmt.c` must not use floating point.
+- Text of a program calling `printf` once: 5094 bytes, against 3086 with native
+  `printf`.
+- Stage `compat_test`: `test/compat/compat_test.c` at `-O0`, `-O1`, `-O2`, and `-Os`, as
+  0410 and 0411, on `PDP11_HOST`. Passes on `pdp1183` and `pdp1153`.
 - Patch level 457 headers: `dl/pl457/2.11BSD-pl457-usr-include.tar`, SHA-256
   `4fad8ade1b95494e7ac37b706d1470938faf77cd3221b29f9a9363183a8ad0ee`, from TUHS
   tape 457. All 253 `.h` files reachable through its `usr/include` match `pdp1183`

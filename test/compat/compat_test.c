@@ -1,0 +1,481 @@
+/* Checks the compat headers and library on a real 2.11BSD system. Each check prints
+   only on failure, and an atexit handler prints the final line, so that line also
+   shows that atexit and stdio cleanup work. */
+
+#include <arpa/inet.h>
+#include <assert.h>
+#include <ctype.h>
+#include <dirent.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <grp.h>
+#include <inttypes.h>
+#include <limits.h>
+#include <locale.h>
+#include <math.h>
+#include <ndbm.h>
+#include <netdb.h>
+#include <netinet/in.h>
+#include <pwd.h>
+#include <setjmp.h>
+#include <signal.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/ioctl.h>
+#include <sys/param.h>
+#include <sys/socket.h>
+#include <sys/stat.h>
+#include <sys/time.h>
+#include <sys/types.h>
+#include <sys/wait.h>
+#include <termios.h>
+#include <time.h>
+#include <unistd.h>
+
+/* The bounds tests truncate on purpose. */
+#pragma GCC diagnostic ignored "-Wformat-truncation"
+
+static_assert(sizeof(int) == 2, "int");
+static_assert(sizeof(long) == 4, "long");
+static_assert(sizeof(long long) == 8, "long long");
+static_assert(sizeof(size_t) == 2, "size_t");
+static_assert(sizeof(uint32_t) == 4, "uint32_t");
+static_assert(sizeof(uint64_t) == 8, "uint64_t");
+static_assert(sizeof(FILE) == 12, "FILE matches native");
+static_assert(USHRT_MAX == 65535U, "USHRT_MAX type");
+static_assert(INT_MAX == 32767, "INT_MAX");
+static_assert(TIOCGETP == 0x40067408L, "TIOCGETP uses group t");
+static_assert(TIOCSETN == 0x8006740aL, "TIOCSETN uses group t");
+
+static int failures;
+
+static void fail(const char *name, const char *detail) {
+  printf("FAIL %s: %s\n", name, detail);
+  failures++;
+}
+
+static void check(const char *name, int condition) {
+  if (!condition) fail(name, "false");
+}
+
+static void check_format(const char *expected, int count, const char *actual) {
+  if (strcmp(expected, actual) != 0) fail(expected, actual);
+  if (count != (int)strlen(expected)) fail(expected, "count");
+}
+
+#define FORMAT(expected, ...)                             \
+  do {                                                    \
+    char text[128];                                       \
+    int count = snprintf(text, sizeof text, __VA_ARGS__); \
+    check_format(expected, count, text);                  \
+  } while (0)
+
+static void test_integers(void) {
+  FORMAT("42", "%d", 42);
+  FORMAT("-42", "%d", -42);
+  FORMAT("-32768", "%d", INT_MIN);
+  FORMAT("65535", "%u", 65535U);
+  FORMAT("177777", "%o", 65535U);
+  FORMAT("ffff", "%x", 65535U);
+  FORMAT("FFFF", "%X", 65535U);
+  FORMAT("0xff", "%#x", 255);
+  FORMAT("0377", "%#o", 255);
+  FORMAT("0", "%x", 0);
+  FORMAT("0", "%#x", 0);
+  FORMAT("", "%.0d", 0);
+  FORMAT("   42", "%5d", 42);
+  FORMAT("42   |", "%-5d|", 42);
+  FORMAT("00042", "%05d", 42);
+  FORMAT("-0042", "%05d", -42);
+  FORMAT("+42", "%+d", 42);
+  FORMAT(" 42", "% d", 42);
+  FORMAT("  007", "%5.3d", 7);
+  FORMAT("   42", "%*d", 5, 42);
+  FORMAT("42   |", "%*d|", -5, 42);
+  FORMAT("007", "%.*d", 3, 7);
+  FORMAT("-1", "%hd", -1);
+  FORMAT("-1", "%hhd", 255);
+  FORMAT("255", "%hhu", 255);
+  FORMAT("2147483647", "%ld", 2147483647L);
+  FORMAT("-2147483648", "%ld", LONG_MIN);
+  FORMAT("4294967295", "%lu", ULONG_MAX);
+  FORMAT("ffffffff", "%lx", ULONG_MAX);
+  FORMAT("9223372036854775807", "%lld", LLONG_MAX);
+  FORMAT("-9223372036854775808", "%lld", LLONG_MIN);
+  FORMAT("18446744073709551615", "%llu", ULLONG_MAX);
+  FORMAT("ffffffffffffffff", "%llx", ULLONG_MAX);
+  FORMAT("1777777777777777777777", "%llo", ULLONG_MAX);
+  FORMAT("1000000000000", "%" PRId64, (int64_t)1000000000000LL);
+  FORMAT("70000", "%" PRIu32, (uint32_t)70000);
+  FORMAT("12", "%zu", sizeof(int[6]));
+  FORMAT("-3", "%td", (ptrdiff_t)-3);
+  FORMAT("5", "%jd", (intmax_t)5);
+  FORMAT("1 2 3 4", "%d %ld %lld %d", 1, 2L, 3LL, 4);
+}
+
+static void test_others(void) {
+  int position = 0;
+  FORMAT("a", "%c", 'a');
+  FORMAT("  a", "%3c", 'a');
+  FORMAT("%", "%%");
+  FORMAT("hello", "%s", "hello");
+  FORMAT("  hi", "%4s", "hi");
+  FORMAT("hi  |", "%-4s|", "hi");
+  FORMAT("he", "%.2s", "hello");
+  FORMAT("0x10", "%p", (void *)16);
+  FORMAT("abc", "abc%n", &position);
+  check("%n", position == 3);
+}
+
+static void test_floats(void) {
+  FORMAT("1.500000", "%f", 1.5);
+  FORMAT("-1.500000", "%f", -1.5);
+  FORMAT("0.000000", "%f", 0.0);
+  FORMAT("0.00", "%.2f", 0.0004);
+  FORMAT("0.05", "%.2f", 0.05);
+  FORMAT("123.46", "%.2f", 123.456);
+  FORMAT("3", "%.0f", 2.5 + 0.25);
+  FORMAT("3.", "%#.0f", 3.0);
+  FORMAT("   1.50", "%7.2f", 1.5);
+  FORMAT("0001.50", "%07.2f", 1.5);
+  FORMAT("-001.50", "%07.2f", -1.5);
+  FORMAT("+1.50", "%+.2f", 1.5);
+  FORMAT("1.5", "%.1f", (double)1.5f);
+  FORMAT("1.500000e+00", "%e", 1.5);
+  FORMAT("1.50E+03", "%.2E", 1500.0);
+  FORMAT("2.50e-10", "%.2e", 2.5e-10);
+  FORMAT("0.000000e+00", "%e", 0.0);
+  FORMAT("1e+01", "%.0e", 10.0);
+  FORMAT("1.5", "%g", 1.5);
+  FORMAT("100000", "%g", 100000.0);
+  FORMAT("1e+06", "%g", 1000000.0);
+  FORMAT("0.0001", "%g", 0.0001);
+  FORMAT("1e-05", "%g", 0.00001);
+  FORMAT("0", "%g", 0.0);
+  FORMAT("1.50000", "%#g", 1.5);
+  FORMAT("1.5E+10", "%G", 1.5e10);
+  FORMAT("1.5 2", "%g %d", 1.5, 2);
+  FORMAT("7 1.5 8", "%d %g %d", 7, 1.5, 8);
+}
+
+static void test_bounds(void) {
+  char text[8];
+  char *allocated;
+  memset(text, 'x', sizeof text);
+  check("truncated count", snprintf(text, 4, "%s", "abcdef") == 6);
+  check("truncated text", strcmp(text, "abc") == 0);
+  check("not past the bound", text[4] == 'x');
+  check("no room", snprintf(text, 0, "%d", 12345) == 5);
+  check("one byte", snprintf(text, 1, "%d", 12345) == 5 && text[0] == '\0');
+  check("sprintf count", sprintf(text, "%d", 123) == 3);
+  check("sprintf text", strcmp(text, "123") == 0);
+  check("asprintf", asprintf(&allocated, "%d-%s", 7, "x") == 3);
+  check("asprintf text", strcmp(allocated, "7-x") == 0);
+  free(allocated);
+}
+
+static void test_stdio(void) {
+  static const char name[] = "cmp.tmp";
+  char *line = NULL;
+  size_t size = 0;
+  fpos_t position;
+  FILE *file = fopen(name, "wb+");
+  if (file == NULL) {
+    fail("fopen wb+", strerror(errno));
+    return;
+  }
+  check("fprintf count", fprintf(file, "one\ntwo%d\nlast", 2) == 13);
+  rewind(file);
+  check("getline 1", getline(&line, &size, file) == 4);
+  check("getline text", strcmp(line, "one\n") == 0);
+  check("fgetpos", fgetpos(file, &position) == 0 && position == 4);
+  check("getline 2", getline(&line, &size, file) == 5);
+  check("fsetpos", fsetpos(file, &position) == 0);
+  check("(getc)", (getc)(file) == 't');
+  check("(ferror)", (ferror)(file) == 0);
+  check("(fileno)", (fileno)(file) > 2);
+  fclose(file);
+  file = fopen(name, "rb");
+  check("fopen rb", file != NULL);
+  fclose(file);
+  check("remove", remove(name) == 0);
+  check("removed", access(name, F_OK) < 0);
+  free(line);
+
+  /* Unbuffered output uses a temporary buffer, and must flush past its size. */
+  file = fopen("/dev/null", "w");
+  check("fopen null", file != NULL);
+  setbuf(file, NULL);
+  check("unbuffered", fprintf(file, "%300s", "x") == 300);
+  check("unbuffered flag", (file->_flag & _IONBF) != 0);
+  fclose(file);
+}
+
+static void test_ctype(void) {
+  check("toupper", toupper('a') == 'A');
+  check("toupper digit", toupper('1') == '1');
+  check("tolower", tolower('Q') == 'q');
+  check("tolower other", tolower('!') == '!');
+  check("isprint", isprint('a') && !isprint('\n'));
+  check("(isprint)", (isprint)('a') && !(isprint)('\n'));
+  check("isblank", isblank('\t') && !isblank('a'));
+  check("(isdigit)", (isdigit)('7') && !(isdigit)('a'));
+  check("isxdigit", isxdigit('f') && !isxdigit('g'));
+}
+
+static void test_stdlib(void) {
+  char *end;
+  check("abs", abs(-5) == 5 && labs(-70000L) == 70000L && llabs(-5LL) == 5);
+  const div_t quotient = div(-7, 2);
+  check("div", quotient.quot == -3 && quotient.rem == -1);
+  const ldiv_t long_quotient = ldiv(100000L, 7L);
+  check("ldiv", long_quotient.quot == 14285L && long_quotient.rem == 5);
+  check("strtol", strtol("  -123x", &end, 10) == -123 && *end == 'x');
+  check("strtoll", strtoll("-9000000000", &end, 10) == -9000000000LL);
+  check("strtoll hex", strtoll("0x10", NULL, 0) == 16);
+  check("strtoll octal", strtoll("010", NULL, 0) == 8);
+  check("strtoull", strtoull("18446744073709551615", NULL, 10) == ULLONG_MAX);
+  check("strtoll over", strtoll("9223372036854775808", NULL, 10) == LLONG_MAX);
+  check("atoll", atoll("1234567890123") == 1234567890123LL);
+  check("strtod", strtod("12.5e1x", &end) == 125.0 && *end == 'x');
+  check("strtod none", strtod("abc", &end) == 0 && *end == 'a');
+  check("strtod bare e", strtod("1e", &end) == 1.0 && *end == 'e');
+  void *block = realloc(NULL, 16);
+  check("realloc null", block != NULL);
+  free(block);
+  free(NULL);
+  check("reallocarray over", reallocarray(NULL, 32768U, 4) == NULL);
+  check("setlocale", strcmp(setlocale(LC_ALL, ""), "C") == 0);
+  check("localeconv", localeconv()->decimal_point[0] == '.');
+  static char assignment[] = "COMPAT_VALUE=7";
+  check("putenv", putenv(assignment) == 0);
+  check("getenv", strcmp(getenv("COMPAT_VALUE"), "7") == 0);
+}
+
+static int compare_ints(const void *left, const void *right) {
+  const int a = *(const int *)left;
+  const int b = *(const int *)right;
+  return (a > b) - (a < b);
+}
+
+static void test_search(void) {
+  int values[] = {5, 1, 4, 2, 3};
+  const int present = 4;
+  const int absent = 9;
+  qsort(values, 5, sizeof(int), compare_ints);
+  check("qsort", values[0] == 1 && values[4] == 5);
+  const int *found = bsearch(&present, values, 5, sizeof(int), compare_ints);
+  check("bsearch", found != NULL && *found == 4);
+  check("bsearch absent",
+        bsearch(&absent, values, 5, sizeof(int), compare_ints) == NULL);
+}
+
+static void test_string(void) {
+  char text[16];
+  char tokens[] = "a,b;c";
+  char *state;
+  check("memmove", memmove(strcpy(text, "abcde") + 1, text, 4) == text + 1);
+  check("memmove text", strcmp(text, "aabcd") == 0);
+  check("stpcpy", stpcpy(text, "xy") == text + 2);
+  check("strnlen", strnlen("abc", 2) == 2 && strnlen("abc", 3) == 3);
+  check("strlcpy", strlcpy(text, "abcdef", 4) == 6 && !strcmp(text, "abc"));
+  check("strlcat", strlcat(text, "de", 16) == 5 && !strcmp(text, "abcde"));
+  char *copy = strndup("abcdef", 3);
+  check("strndup", strcmp(copy, "abc") == 0);
+  free(copy);
+  check("strtok_r 1", !strcmp(strtok_r(tokens, ",;", &state), "a"));
+  check("strtok_r 2", !strcmp(strtok_r(NULL, ",;", &state), "b"));
+  check("strtok_r 3", !strcmp(strtok_r(NULL, ",;", &state), "c"));
+  check("strtok_r end", strtok_r(NULL, ",;", &state) == NULL);
+  check("strcoll", strcoll("a", "b") < 0);
+  check("strerror", strlen(strerror(ENOENT)) > 0);
+}
+
+static void test_math(void) {
+  check("fmod", fmod(7.5, 2.0) == 1.5);
+  check("fmod negative", fmod(-7.5, 2.0) == -1.5);
+  check("fmod large", fmod(1.0e15, 7.0) == 6.0);
+  check("fmod small", fmod(1.0, 2.0) == 1.0);
+  check("trunc", trunc(2.75) == 2.0 && trunc(-2.75) == -2.0);
+  check("round", round(2.5) == 3.0 && round(-2.5) == -3.0 && round(2.25) == 2.0);
+  check("copysign", copysign(2.0, -1.0) == -2.0 && copysign(-2.0, 1.0) == 2.0);
+  check("sqrt", sqrt(16.0) == 4.0);
+  check("floor", floor(-1.5) == -2.0 && ceil(1.5) == 2.0);
+  check("isnan", !isnan(1.0) && isfinite(1.0));
+}
+
+static jmp_buf jump_target;
+
+/* Calls through GCC frames, unlike the native csv frames longjmp may expect. */
+__attribute__((noinline)) static void jump_inner(int value) {
+  longjmp(jump_target, value);
+}
+
+__attribute__((noinline)) static int jump_outer(int value) {
+  const int local = value + 1;
+  jump_inner(value);
+  return local;
+}
+
+static void test_setjmp(void) {
+  volatile int kept = 1234;
+  register int in_register = 77;
+  const int result = setjmp(jump_target);
+  if (result == 0) {
+    kept = 5678;
+    jump_outer(3);
+    fail("longjmp", "returned");
+    return;
+  }
+  check("longjmp value", result == 3);
+  check("longjmp local", kept == 5678);
+  check("longjmp register", in_register == 77);
+}
+
+static volatile sig_atomic_t signal_seen;
+
+static void on_signal(int number) { signal_seen = number; }
+
+static void test_signals(void) {
+  struct sigaction action;
+  struct sigaction previous;
+  check("signal", signal(SIGUSR1, on_signal) != SIG_ERR);
+  check("raise", raise(SIGUSR1) == 0);
+  check("handler", signal_seen == SIGUSR1);
+  signal(SIGUSR1, SIG_DFL);
+  action.sa_handler = on_signal;
+  action.sa_flags = 0;
+  sigemptyset(&action.sa_mask);
+  signal_seen = 0;
+  check("sigaction", sigaction(SIGUSR2, &action, &previous) == 0);
+  check("kill", kill(getpid(), SIGUSR2) == 0);
+  check("sigaction handler", signal_seen == SIGUSR2);
+  check("previous", previous.sa_handler == SIG_DFL);
+  sigaction(SIGUSR2, &previous, NULL);
+}
+
+static void test_process(void) {
+  int status = 0;
+  char path[PATH_MAX];
+  struct stat info;
+  const pid_t child = fork();
+  if (child == 0) _exit(3);
+  check("fork", child > 0);
+  check("wait", wait(&status) == child);
+  check("WIFEXITED", WIFEXITED(status));
+  check("WEXITSTATUS", WEXITSTATUS(status) == 3);
+  check("getcwd", getcwd(path, sizeof path) == path && path[0] == '/');
+  check("getcwd short", getcwd(path, 1) == NULL);
+  check("stat", stat(".", &info) == 0 && S_ISDIR(info.st_mode));
+  check("sysconf", sysconf(_SC_OPEN_MAX) == 30 && sysconf(999) == -1);
+  check("lseek", lseek(0, 0L, SEEK_CUR) >= -1L);
+
+  DIR *directory = opendir(".");
+  bool saw_self = false;
+  check("opendir", directory != NULL);
+  for (const struct dirent *entry; (entry = readdir(directory)) != NULL;)
+    if (strcmp(entry->d_name, ".") == 0) saw_self = true;
+  check("readdir", saw_self);
+  check("closedir", closedir(directory) == 0);
+  check("getpwuid", getpwuid(getuid()) != NULL);
+}
+
+static void test_time(void) {
+  time_t now = time(NULL);
+  struct tm parts = *localtime(&now);
+  struct timespec spec;
+  struct timespec pause_time = {0, 20000000L};
+  struct timeval before;
+  struct timeval after;
+  check("time", now > 0);
+  check("mktime", mktime(&parts) == now);
+  check("clock_gettime", clock_gettime(CLOCK_REALTIME, &spec) == 0);
+  check("clock_gettime value", spec.tv_sec >= now);
+  check("clock", clock() >= 0);
+  check("difftime", difftime((time_t)70000L, (time_t)5L) == 69995.0);
+  check("gettimeofday", gettimeofday(&before, NULL) == 0);
+  check("nanosleep", nanosleep(&pause_time, NULL) == 0);
+  check("gettimeofday 2", gettimeofday(&after, NULL) == 0);
+  check("time moves", after.tv_sec >= before.tv_sec);
+}
+
+static void test_terminal(void) {
+  struct termios original;
+  struct termios changed;
+  struct termios read_back;
+  if (!isatty(STDIN_FILENO)) return;
+  check("tcgetattr", tcgetattr(STDIN_FILENO, &original) == 0);
+  changed = original;
+  changed.c_lflag &= ~(ECHO | ICANON);
+  changed.c_cc[VMIN] = 0;
+  changed.c_cc[VTIME] = 1;
+  check("tcsetattr", tcsetattr(STDIN_FILENO, TCSANOW, &changed) == 0);
+  check("read back", tcgetattr(STDIN_FILENO, &read_back) == 0);
+  tcsetattr(STDIN_FILENO, TCSANOW, &original);
+  check("cbreak", !(read_back.c_lflag & ICANON) && (read_back.c_lflag & ISIG));
+  check("no echo", !(read_back.c_lflag & ECHO));
+  check("VTIME stored", read_back.c_cc[VTIME] == 1 && read_back.c_cc[VMIN] == 0);
+  check("restored", tcgetattr(STDIN_FILENO, &read_back) == 0 &&
+                        read_back.c_lflag == original.c_lflag);
+  cfmakeraw(&changed);
+  check("cfmakeraw", !(changed.c_lflag & (ISIG | ICANON)));
+  check("speed", cfgetospeed(&original) == original.c_ospeed);
+}
+
+static void test_wrappers(void) {
+  static const char base[] = "cmpdb";
+  char key_text[] = "key";
+  char value_text[] = "value";
+  struct in_addr address = inet_makeaddr(10L, 83L);
+  check("inet_makeaddr", strcmp(inet_ntoa(address), "10.0.0.83") == 0);
+  DBM *database = dbm_open(base, O_RDWR | O_CREAT, 0600);
+  if (database == NULL) {
+    fail("dbm_open", strerror(errno));
+    return;
+  }
+  datum key = {key_text, 3};
+  datum value = {value_text, 5};
+  check("dbm_store", dbm_store(database, key, value, DBM_REPLACE) == 0);
+  datum found = dbm_fetch(database, key);
+  check("dbm_fetch", found.dsize == 5 && !memcmp(found.dptr, "value", 5));
+  datum first = dbm_firstkey(database);
+  check("dbm_firstkey", first.dsize == 3 && !memcmp(first.dptr, "key", 3));
+  datum next = dbm_nextkey(database);
+  check("dbm_nextkey", next.dptr == NULL);
+  dbm_close(database);
+  unlink("cmpdb.dir");
+  unlink("cmpdb.pag");
+}
+
+static void print_result(void) {
+  if (failures == 0)
+    printf("compat: ok\n");
+  else
+    printf("compat: %d failed\n", failures);
+}
+
+int main(void) {
+  assert(sizeof(int) == 2);
+  check("atexit", atexit(print_result) == 0);
+  test_integers();
+  test_others();
+  test_floats();
+  test_bounds();
+  test_stdio();
+  test_ctype();
+  test_stdlib();
+  test_search();
+  test_string();
+  test_math();
+  test_setjmp();
+  test_signals();
+  test_process();
+  test_time();
+  test_terminal();
+  test_wrappers();
+  return failures != 0;
+}
