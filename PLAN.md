@@ -258,6 +258,9 @@ rebuild it on its own. Stage `gcc` builds from scratch.
   `2(sp)` in a function with no frame pointer. It now reads just below the
   arguments. A count above 0 follows the frame pointer chain, which is right only
   for a caller that saves no registers other than `r5`.
+- `gcc-16.2.0-12-pdp11-libgcc-bit-operations.patch`: libgcc lacked `__ffshi2`,
+  `__clzhi2`, `__ctzhi2`, `__clrsbhi2`, `__popcounthi2`, and `__parityhi2`, which GCC
+  calls for 16-bit `int`.
 ## GCC 16.2.0 open items
 
 - A bit-field of exactly 32 or 64 bits at a byte boundary: a static initializer

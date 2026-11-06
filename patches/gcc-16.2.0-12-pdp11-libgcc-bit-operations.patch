@@ -1,0 +1,66 @@
+--- a/libgcc/config/pdp11/bitops.c
++++ b/libgcc/config/pdp11/bitops.c
+@@ -0,0 +1,54 @@
++/* Bit counting for 16-bit int, which GCC calls as __<op>hi2.  The lib2 versions
++   are named for SImode and DImode.  */
++
++#define WORD_BITS 16
++
++int
++__ffshi2 (unsigned int x)
++{
++  int count;
++
++  if (x == 0)
++    return 0;
++  for (count = 1; !(x & 1); x >>= 1)
++    count++;
++  return count;
++}
++
++int
++__ctzhi2 (unsigned int x)
++{
++  return __ffshi2 (x) - 1;
++}
++
++int
++__clzhi2 (unsigned int x)
++{
++  int count;
++
++  for (count = 0; count < WORD_BITS && !(x & 0x8000u); x <<= 1)
++    count++;
++  return count;
++}
++
++int
++__clrsbhi2 (int x)
++{
++  return __clzhi2 (x < 0 ? ~x : x) - 1;
++}
++
++int
++__popcounthi2 (unsigned int x)
++{
++  int count;
++
++  for (count = 0; x != 0; x &= x - 1)
++    count++;
++  return count;
++}
++
++int
++__parityhi2 (unsigned int x)
++{
++  return __popcounthi2 (x) & 1;
++}
+--- a/libgcc/config/pdp11/t-pdp11
++++ b/libgcc/config/pdp11/t-pdp11
+@@ -1,4 +1,5 @@
+-LIB2ADD = $(srcdir)/divmod.c \
++LIB2ADD = $(srcdir)/config/pdp11/bitops.c \
++	  $(srcdir)/divmod.c \
+ 	  $(srcdir)/udivmod.c \
+ 	  $(srcdir)/udivmodsi4.c \
+ 	  $(srcdir)/udivhi3.c \
