@@ -126,6 +126,12 @@ Fallback image source: the user's image build scripts.
     set to 1. Native `ld` handling of these is untested.
 - `pdp11-aout-ranlib` on `libc.a`: same 673 index entries and member order.
   19 bytes differ, all in the `__.SYMDEF` member header (offsets 25-51).
+- GNU `ld` with the native `libc.a` order: a program with `sprintf` and `exit`
+  pulled the empty `_cleanup` in `fakcu.o`, then the real one in `findiop.o`, because
+  `doprnt.o` follows both. `index_libc` in `build.sh` moves every member after
+  `fakcu.o` to just before `strout.o`. Every libc symbol, alone and with `_printf`,
+  `_sprintf`, `_atof`, or `fltused`, then links with `crt0.o`, except `_monitor` and
+  `_monstartup`, whose objects both define `mcount` and `moncontrol`.
 - BFD reads the native `crt0.o`, `libc.a` members, and archive index without
   errors.
 - libgcc's `__main` needs `atexit`, which the native libc lacks. `test/main_stub.c`

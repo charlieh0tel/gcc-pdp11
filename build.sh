@@ -171,11 +171,26 @@ stage_sysroot() {
   chmod -R u+rwX "${SYSROOT}"
 }
 
+# Make an archive of native libc.a usable with GNU ld, which rescans an archive
+# until nothing more is pulled. In the native order, doprnt.o follows fakcu.o, so
+# a program with sprintf and exit would pull the empty _cleanup in fakcu.o, then
+# the real one in findiop.o through strout.o. Moving every member after fakcu.o to
+# just before strout.o puts fakcu.o last, and keeps fltpr.o, doprnt.o, and
+# ffltpr.o in order.
+index_libc() {
+  local -r archive="$1"
+  local -a members
+  mapfile -t members < <("${TOOLS}/bin/${TARGET}-ar" t "${archive}" \
+    | sed '1,/^fakcu\.o$/d')
+  "${TOOLS}/bin/${TARGET}-ar" mb strout.o "${archive}" "${members[@]}"
+  "${TOOLS}/bin/${TARGET}-ranlib" "${archive}"
+}
+
 # Index a copy of libc.a, leaving the native archive as pulled.
 stage_libc() {
   mkdir -p "${SYSROOT}/cross"
   cp "${SYSROOT}/lib/libc.a" "${SYSROOT}/cross/libc.a"
-  "${TOOLS}/bin/${TARGET}-ranlib" "${SYSROOT}/cross/libc.a"
+  index_libc "${SYSROOT}/cross/libc.a"
 }
 
 # Check that objcopy preserves the relocations of a native object.
@@ -238,7 +253,7 @@ stage_sysroot_457() {
     || die "${HARDWARE_HOST}: libm.a is not the expected patch level 457 file"
   cp "${SYSROOT_457}/lib/libc.a" "${SYSROOT_457}/usr/lib/libm.a" \
     "${SYSROOT_457}/cross/"
-  "${TOOLS}/bin/${TARGET}-ranlib" "${SYSROOT_457}/cross/libc.a"
+  index_libc "${SYSROOT_457}/cross/libc.a"
   "${TOOLS}/bin/${TARGET}-ranlib" "${SYSROOT_457}/cross/libm.a"
 }
 
