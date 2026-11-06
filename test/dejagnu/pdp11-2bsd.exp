@@ -2,7 +2,8 @@
 #
 # Environment, set by the build.sh torture stage:
 #   PDP11_TORTURE_LIB     directory with crt0.o, main_stub.o, libc.a, and libm.a
-#   PDP11_TORTURE_INCLUDE native header directory
+#   PDP11_TORTURE_CFLAGS  header and library options
+#   PDP11_TORTURE_LDFLAGS extra objects and link options
 #   PDP11_TORTURE_LEVEL   optimization option, such as -O1
 #   PDP11_TORTURE_SERVER  path to scripts/testserver.py
 #   PDP11_TORTURE_SOCKET  socket of the running test server
@@ -13,12 +14,12 @@ process_multilib_options ""
 set torture_lib [getenv PDP11_TORTURE_LIB]
 
 # One optimization level per run. Native headers are not prototyped, so C23
-# cannot be used.
+# cannot be used with them.
 set TORTURE_OPTIONS [list " [getenv PDP11_TORTURE_LEVEL] "]
 
 set_board_info compiler "[find_gcc]"
-set_board_info cflags "-std=gnu17 -fpermissive -B$torture_lib/ -L$torture_lib -isystem [getenv PDP11_TORTURE_INCLUDE]"
-set_board_info ldflags "$torture_lib/main_stub.o -Wl,-n"
+set_board_info cflags "-std=gnu17 -fpermissive -B$torture_lib/ -L$torture_lib [getenv PDP11_TORTURE_CFLAGS]"
+set_board_info ldflags "[getenv PDP11_TORTURE_LDFLAGS] -Wl,-n"
 set_board_info gcc,no_trampolines 1
 set_board_info gcc,no_label_values 1
 set_board_info gcc,stack_size 4096

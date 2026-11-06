@@ -436,8 +436,9 @@ stage_compat_test() {
 # Run GCC's execute tests through DejaGnu. The server to start is the rest of
 # the arguments, and the socket is added as its last. PDP11_TORTURE_TESTS selects
 # tests, such as "execute.exp=2000*". PDP11_TORTURE_LEVEL sets the optimization
-# level, such as O2, with O1 as the default. Results are saved as
-# build/<name>-<level>.sum and .log.
+# level, such as O2, with O1 as the default. PDP11_TORTURE_COMPAT=1 uses the
+# compat headers and library, which stage compat builds, in place of the native
+# headers. Results are saved as build/<name>-<level>.sum and .log.
 run_torture() {
   local -r name="$1"
   shift
@@ -445,7 +446,15 @@ run_torture() {
   local -r lib="${BUILD}/torture-lib"
   local -r socket="${BUILD}/torture.socket"
   local -r tests="${PDP11_TORTURE_TESTS:-execute.exp}"
+  local board_cflags="-isystem ${SYSROOT}/usr/include" board_ldflags="${lib}/main_stub.o"
   local server_pid status=0
+  if [[ -n "${PDP11_TORTURE_COMPAT:-}" ]]; then
+    board_cflags="-specs=${BUILD}/compat/2bsd.specs -nostdinc"
+    board_cflags+=" -isystem ${REPO}/compat/include"
+    board_cflags+=" -isystem $("${TOOLS}/bin/${TARGET}-gcc" -print-file-name=include)"
+    board_cflags+=" -idirafter ${SYSROOT_457}/usr/include"
+    board_ldflags=""
+  fi
   mkdir -p "${lib}"
   cp "${SYSROOT_457}/lib/crt0.o" "${SYSROOT_457}/cross/libc.a" \
     "${SYSROOT_457}/cross/libm.a" "${lib}/"
@@ -466,7 +475,8 @@ run_torture() {
     env PATH="${TOOLS_PATH}" \
       DEJAGNU="${REPO}/test/dejagnu/site.exp" \
       PDP11_TORTURE_LIB="${lib}" \
-      PDP11_TORTURE_INCLUDE="${SYSROOT}/usr/include" \
+      PDP11_TORTURE_CFLAGS="${board_cflags}" \
+      PDP11_TORTURE_LDFLAGS="${board_ldflags}" \
       PDP11_TORTURE_LEVEL="-${level}" \
       PDP11_TORTURE_SERVER="${REPO}/scripts/testserver.py" \
       PDP11_TORTURE_SOCKET="${socket}" \

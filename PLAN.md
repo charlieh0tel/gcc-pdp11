@@ -328,6 +328,24 @@ rebuild it on its own. Stage `gcc` builds from scratch.
 | `-Os` | 1537           | 15                 | 25                | 0               | 3089/40/25                  | 78 to 79          |
 
 - SIMH takes 12 minutes per level.
+- `PDP11_TORTURE_COMPAT=1` uses the headers and library from stage `compat`. Results
+  on SIMH with all 16 patches:
+
+| Level | Ran and passed | Failed at run time | Failed to compile | Internal errors | `.sum` pass/fail/unresolved |
+|-------|----------------|--------------------|-------------------|-----------------|-----------------------------|
+| `-O0` | 1558           | 10                 | 13                | 0               | 3126/23/13                  |
+| `-O1` | 1560           | 7                  | 13                | 0               | 3127/20/13                  |
+| `-O2` | 1561           | 7                  | 13                | 0               | 3129/20/13                  |
+| `-Os` | 1562           | 7                  | 13                | 0               | 3131/20/13                  |
+
+- Failures with compat are all target limits:
+  - At run time, all levels: `pr35456`, `pr39228`, `pr44683` (signed zero or
+    infinity), `20010904-1`, `20010904-2` (alignment above 2), `20020619-1` (`long`
+    layout), `920710-1` (`FLT_EVAL_METHOD` 1).
+  - At run time, `-O0` only: `alias-1`, `pr79043`, `divmod-1`, as without compat.
+  - At compile time: `scalar_storage_order` and alignment above 2, as without compat,
+    plus `stkalign` (alignment above 2) and `pr117432` (one-argument `va_start`, which
+    needs C23; the board sets `-std=gnu17`).
 - An installed `pdp11-aout-gcc` searches the native headers before its own. Native
   `USHRT_MAX` is `65535`, which is `long` with 16-bit `int`, so `USHRT_MAX + 1U` is
   65536 and `doloop-2` fails. With `xgcc`, as in both stages, it passes.
