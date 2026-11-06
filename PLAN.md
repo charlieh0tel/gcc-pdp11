@@ -11,8 +11,9 @@ native 2.11BSD `crt0.o` and `libc.a`, and run it under apout and then on a
 - The downloaded kit stays pristine. Boot and modify a working copy only.
 - Where BFD mishandles native 2.11BSD objects, diagnose with objdump and nm
   and report before patching anything.
-- Real hardware (`pdp1153`, `pdp1183`, telnet) is off limits unless the user
-  asks for it.
+- On real hardware (`pdp1153`, `pdp1183`), work stays in
+  `/usr/ch/tmp-2026-11-03` and is read-only elsewhere. Never boot, shut down, or
+  fsck them.
 
 ## Layout
 
@@ -35,7 +36,7 @@ native 2.11BSD `crt0.o` and `libc.a`, and run it under apout and then on a
 | GCC deps | GMP, MPFR, MPC, ISL in the GCC source tree | `contrib/download_prerequisites`, checksums good      |
 | apout    | `DoctorWkt/Apout` commit `e469976`         | GitHub source archive                                 |
 | 2.11BSD  | w11 `211bsd_rpset.tgz` (RP06, 2019)        | `retro11.de/data/oc_w11/oskits/`, patch level unknown |
-| SIMH     | Undecided: open-simh or `simh` 3.8.1-6.3   | Not installed on this host                            |
+| SIMH     | `simh` 3.8.1-6.3                           | Debian package                                        |
 
 SHA-256:
 
@@ -266,54 +267,78 @@ rebuild it on its own. Stage `gcc` builds from scratch.
 
 ## GCC torture tests
 
-- `gcc.c-torture/execute` runs through DejaGnu on `pdp1183`, using board
-  `test/dejagnu/pdp11-2bsd.exp`. `scripts/testserver.py` holds one FTP and one
-  telnet session open.
-- Run: `PDP11_PASSWORD=... ./build.sh torture`. `PDP11_TORTURE_TESTS` selects
-  tests, such as `execute.exp=20000*`. `PDP11_TORTURE_LEVEL` sets the level, with
-  `O1` as the default.
-- Rate: about 2 seconds per test.
-- Results: `build/torture-<level>.sum` and `.log`.
-- All five patches, 1692 tests, on `pdp1183`:
+- `gcc.c-torture/execute` runs through DejaGnu, using board
+  `test/dejagnu/pdp11-2bsd.exp`. Both stages use `build/gcc/gcc/xgcc` and share
+  `build/gcc/gcc/testsuite`, so run one at a time in a build directory.
+- Stage `torture`: `PDP11_PASSWORD=... ./build.sh torture`, on `PDP11_HOST`.
+  `scripts/testserver.py` holds one FTP and one telnet session open, and tests run
+  under `/bin/sh`. Results: `build/torture-<level>.sum` and `.log`.
+- Stage `torture_simh`: `./build.sh torture_simh`, with `scripts/simhserver.py` and
+  `scripts/simh-torture.ini`, on a scratch copy of the patch level 447 kit image in
+  `build/torture-simh`. Programs link against the patch level 457 libc. Programs
+  reach the guest on a second disk, because simh 3.8.1 aborts when attaching
+  Ethernet. Results: `build/torture-simh-<level>.sum` and `.log`.
+- `PDP11_TORTURE_TESTS` selects tests, such as `execute.exp=20000*`.
+  `PDP11_TORTURE_LEVEL` sets the level, with `O1` as the default.
+- Status 998 means the program ran past 600 seconds and was stopped. Status 999
+  means it could not be transferred or started.
+- Results with all ten patches, 1692 tests, on `pdp1183`, clean rebuild:
 
-| Level | Ran and passed | Failed at run time | Failed to compile | Minutes |
-|-------|----------------|--------------------|-------------------|---------|
-| `-O0` | 1503           | 31                 | 42                | 70      |
-| `-O1` | 1508           | 27                 | 40                | 72      |
-| `-O2` | 1507           | 29                 | 40                | 72      |
-| `-Os` | 1509           | 28                 | 40                | 72      |
+| Level | Ran and passed | Failed at run time | Failed to compile | Internal errors | Minutes |
+|-------|----------------|--------------------|-------------------|-----------------|---------|
+| `-O0` | 1517           | 17                 | 42                | 0               | 80      |
+| `-O1` | 1522           | 15                 | 38                | 0               | 77      |
+| `-O2` | 1523           | 15                 | 38                | 0               | 79      |
+| `-Os` | 1525           | 14                 | 38                | 0               | 76      |
 
-- The table includes three false failures per run. `tcsh` on the machine closes
-  the session after about 300 commands, with or without history, and the test
-  server reported that as a timeout. A loop of a trivial program reproduced it
-  with no compiler involved, on the same schedule. Under `/bin/sh`, 700 iterations
-  ran with no dropped session. Which resource `tcsh` exhausts is not established.
-- `scripts/testserver.py` now runs tests under `/bin/sh`, and reruns a test once
-  if the session closes. The table above predates this.
-- `-O1` on `pdp1153` otherwise matches `pdp1183` test for test: 1508 ran and
-  passed, 27 failed at run time, 40 failed to compile. Results are in
-  `build/results-pdp1153` and `build/results-pdp1183`.
-- `arith-rand-ll` and `920501-6` time out at every level and alone. Not yet known
-  whether they hang or need more than 120 seconds.
-- Failures only at `-O0`: `20100805-1`, `960116-1`, `alias-1`, `bf64-1`,
-  `conversion`, `divmod-1`, `pr79043`. Compile failures only at `-O0`:
-  `20030626-1`, `20030626-2`, `960327-1`, `pr61725`.
-- Failures only with optimization: `20010122-1`, `pr17377`, `pr40057`, and at
-  `-O2` and `-Os` only, `pr61306-1`, `pr61306-2`. Not diagnosed.
-- Failures at all levels, not diagnosed: `20010904-1`, `20010904-2`, `20020226-1`,
-  `20020508-1`, `20020619-1`, `991118-1`, `bitfld-3`, `bitfld-5`, `pr35456`,
-  `pr39228`, `pr90025`.
-- Open GCC bug: `pr126405` and `pr126405-2` fail with an internal compiler error
-  at `-O1`, `-O2`, and `-Os`, from `cmpsi` with a post-increment operand. Both pass
-  at `-O0`.
-- The eight `printf` family failures check the return value of `printf`.
-- Status 998 means the program ran past 120 seconds and was interrupted. Status
-  999 means it could not be transferred or started.
-- `tcsh` 6.00.00 on these machines is not usable for long sessions. See the
-  results below.
-- Checked with programs that call `abort`, call `exit(3)`, and loop forever. All
-  three are reported as failures, and the session recovers.
+- No test needed a session rerun. Per-level `.sum` totals: `-O0` 3051 pass, 59
+  fail, 42 unresolved; `-O1` 3059, 53, 38; `-O2` 3061, 53, 38; `-Os` 3064, 52, 38.
+- SIMH on an 11/83 model, 11 to 12 minutes per level, gives the same result for
+  every test at every level, except `doloop-2`, which failed in a SIMH run that
+  used the installed `pdp11-aout-gcc`. That compiler searches the native headers
+  before its own. Native `USHRT_MAX` is `65535`, which is `long` with 16-bit `int`,
+  so `USHRT_MAX + 1U` is 65536. With `xgcc`, as in both stages, it passes.
+- Failures at run time, all levels: `20010904-1`, `20010904-2`, `20020619-1`,
+  `pr35456`, `pr39228`, and the `printf` family (`fprintf-1`, `fprintf-chk-1`,
+  `printf-1`, `printf-chk-1`, `vfprintf-1`, `vfprintf-chk-1`, `vprintf-1`,
+  `vprintf-chk-1`), which check `printf`'s return value. Native `printf` returns 0.
+- Failures only with optimization: `20010122-1` (all three levels), `pr17377`
+  (`-O1`, `-O2`). `__builtin_return_address(0)` reads `2(sp)` in a frameless
+  function.
+- Failures only at `-O0`: `alias-1`, `conversion`, `divmod-1`, `pr79043`.
+- Compile failures only at `-O0`: `20030626-1`, `20030626-2`, `960327-1`,
+  `pr61725`.
+- `builtin-bitops-1` and `ffs-2` do not link: libgcc lacks `__ffshi2`, `__clzhi2`,
+  `__ctzhi2`, `__clrsbhi2`, `__popcounthi2`, and `__parityhi2`.
+- `_cleanup` is multiply defined, by `findiop.o` and `fakcu.o`, in some `-O0` links.
+  Not diagnosed.
+- `-msoft-float` makes `cc1` recurse until it crashes. Not supported here.
+- `tcsh` 6.00.00 on these machines closes a session after about 300 commands,
+  which is why tests run under `/bin/sh`. Which resource it exhausts is not
+  established.
+
+## Scope decisions
+
+- Goal: port modern C programs to 2.11BSD. `int` stays 16 bits.
+- No IEEE floating point. Programs use the native F and D formats.
+- No soft float and no 11/23: 2.11BSD needs split I and D, and `/README` does not
+  expect that to change.
+- GCC programs link native system archives. Programs mixing native and GCC user
+  objects are not supported. Struct-returning native functions (`inet_makeaddr`,
+  `dbm_fetch`, `dbm_firstkey`, `dbm_nextkey`) get wrappers.
+- User space is not rebuilt with GCC.
 
 ## Modern C headers
 
-Decision: not picolibc for this. Not started.
+Not started. Compiler bugs come first. Not picolibc.
+
+- Prototyped ISO headers, using GCC's `stddef.h`, `stdarg.h`, `stdint.h`,
+  `stdbool.h`, `limits.h`, and `float.h`, with the patch level 457 `sys/*`.
+- Add-on library: `snprintf`, `vsnprintf`, `atexit` with a replacement `exit`,
+  `getline`, `printf` returning a count, `div`, `ldiv`, struct-return wrappers, and
+  a minimal `termios.h` over `TIOCGETP` and `TIOCSETP`.
+- Patch level 457 headers: `dl/pl457/2.11BSD-pl457-usr-include.tar`, SHA-256
+  `4fad8ade1b95494e7ac37b706d1470938faf77cd3221b29f9a9363183a8ad0ee`, from TUHS
+  tape 457. All 253 `.h` files reachable through its `usr/include` match `pdp1183`
+  by BSD `sum`. Against patch level 447, only `sys/mount.h` differs. Not yet in
+  `build.sh`.
