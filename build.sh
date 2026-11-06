@@ -67,8 +67,8 @@ readonly INCLUDE_457_SHA256="4fad8ade1b95494e7ac37b706d1470938faf77cd3221b29f9a9
 # one pass through the archive, so a program with no fltused reference pulls vfmt
 # and then satisfies __fmt_float from nofltfmt, not fltfmt.
 readonly COMPAT_MEMBERS=(math strtod difftime fltfmt vfmt nofltfmt asprintf assert
-  ctype exit fopen getline locale stdio stdlib string strtoll termios time unistd
-  wrap)
+  ctype exit fopen getline locale memchr memcmp stdio stdlib strcmp string strncmp
+  strtoll termios time unistd wrap)
 readonly COMPAT_DRIVER="${TOOLS}/bin/pdp11-2bsd-cc"
 
 readonly ALL_STAGES=(fetch binutils gcc apout image sysroot check_bfd libc hello

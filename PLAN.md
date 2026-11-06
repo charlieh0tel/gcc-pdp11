@@ -391,7 +391,8 @@ driver links 0411, or 0410 with `-Wl,-n`, in the order
 - Added or replaced in `libcompat.a`:
   - Replaced: the `printf` family, which returns a count and handles `%lld`, `%zu`,
     `%td`, and `%jd`. `exit`, with `atexit`. `fopen`, `freopen`, and `fdopen`, because
-    native code ignores `+` after `b`.
+    native code ignores `+` after `b`. `strcmp`, `strncmp`, `memcmp`, and `memchr`,
+    because native code compares signed bytes. GCC folds constant calls as unsigned.
   - Added: `snprintf`, `vsnprintf`, `asprintf`, `vasprintf`, `getline`, `getdelim`,
     `strtod`, `strtoll`, `strtoull`, `atoll`, `div`, `ldiv`, `lldiv`, `labs`, `llabs`,
     `bsearch`, `reallocarray`, `putenv`, `fgetpos`, `fsetpos`, `remove`, `raise`,

@@ -295,6 +295,25 @@ static void test_string(void) {
   check("strerror", strlen(strerror(ENOENT)) > 0);
 }
 
+/* The bytes are set at run time so that GCC cannot fold the calls. */
+static void test_high_bytes(void) {
+  static volatile char high = '\251';
+  char with_high[] = "x?y";
+  char with_low[] = "xcy";
+  with_high[1] = high;
+  check("strcmp unsigned", strcmp(with_high, with_low) > 0);
+  check("strcmp equal", strcmp(with_high, with_high) == 0);
+  check("strcmp shorter", strcmp("x", with_low) < 0);
+  check("strncmp unsigned", strncmp(with_low, with_high, 2) < 0);
+  check("strncmp bound", strncmp(with_low, with_high, 1) == 0);
+  check("strncmp none", strncmp(with_low, with_high, 0) == 0);
+  check("memcmp unsigned", memcmp(with_high, with_low, 2) > 0);
+  check("memcmp none", memcmp(with_high, with_low, 0) == 0);
+  check("memchr high", memchr(with_high, 0251, 3) == with_high + 1);
+  check("memchr negative", memchr(with_high, -87, 3) == with_high + 1);
+  check("memchr bound", memchr(with_high, 'y', 2) == NULL);
+}
+
 static void test_math(void) {
   check("fmod", fmod(7.5, 2.0) == 1.5);
   check("fmod negative", fmod(-7.5, 2.0) == -1.5);
@@ -470,6 +489,7 @@ int main(void) {
   test_stdlib();
   test_search();
   test_string();
+  test_high_bytes();
   test_math();
   test_setjmp();
   test_signals();
