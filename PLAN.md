@@ -265,6 +265,12 @@ rebuild it on its own. Stage `gcc` builds from scratch.
   to `float` between registers emitted nothing, so `(float)d` and a returned `float`
   kept double precision and compared unequal to the same value in memory. It now
   goes through the stack with `stcdf` and `ldcfd`.
+- `gcc-16.2.0-14-pdp11-fltused.patch`: native `cc` emits `.globl fltused` in a file
+  that uses floating point, which pulls `fltpr.o` from libc. GCC did not, so `%f`,
+  `%e`, and `%g` printed `?`. A file with a floating point operand in a function now
+  emits it. A program using floating point with `-nostdlib` must define `fltused`.
+  Text of a program printing doubles: GCC 4124 bytes, native 4126. Programs with no
+  floating point are unchanged.
 ## GCC 16.2.0 open items
 
 - A bit-field of exactly 32 or 64 bits at a byte boundary: a static initializer

@@ -1,0 +1,80 @@
+--- a/gcc/config/pdp11/pdp11.cc
++++ b/gcc/config/pdp11/pdp11.cc
+@@ -46,6 +46,10 @@
+ #include "builtins.h"
+ #include "explow.h"
+ #include "expmed.h"
++#include "cfg.h"
++#include "tree-ssa-alias.h"
++#include "gimple.h"
++#include "gimple-iterator.h"
+ 
+ /* This file should be included last.  */
+ #include "target-def.h"
+@@ -169,6 +173,7 @@
+ static bool pdp11_legitimate_constant_p (machine_mode, rtx);
+ 
+ static bool pdp11_scalar_mode_supported_p (scalar_mode);
++static void pdp11_note_float_use (void);
+ 
+ /* Initialize the GCC target structure.  */
+ #undef TARGET_ASM_BYTE_OP
+@@ -262,6 +267,9 @@
+ #undef  TARGET_ASM_FILE_END
+ #define TARGET_ASM_FILE_END pdp11_file_end
+ 
++#undef  TARGET_EXPAND_TO_RTL_HOOK
++#define TARGET_EXPAND_TO_RTL_HOOK pdp11_note_float_use
++
+ #undef  TARGET_PRINT_OPERAND
+ #define TARGET_PRINT_OPERAND pdp11_asm_print_operand
+ 
+@@ -2507,11 +2515,48 @@
+     fprintf (asm_out_file, "\t.enabl\tlsb,reg\n\n");
+ }
+ 
++/* Whether a function in this file uses floating point.  */
++static bool pdp11_float_used;
++
++/* Record whether the function about to be expanded uses floating point.  */
++static void
++pdp11_note_float_use (void)
++{
++  basic_block bb;
++
++  if (pdp11_float_used)
++    return;
++  FOR_EACH_BB_FN (bb, cfun)
++    for (gimple_stmt_iterator gsi = gsi_start_bb (bb); !gsi_end_p (gsi);
++	 gsi_next (&gsi))
++      {
++	gimple *stmt = gsi_stmt (gsi);
++
++	if (!gimple_has_ops (stmt) || gimple_code (stmt) == GIMPLE_ASM)
++	  continue;
++	for (unsigned int i = 0; i < gimple_num_ops (stmt); i++)
++	  {
++	    tree op = gimple_op (stmt, i);
++
++	    if (op != NULL_TREE && TREE_TYPE (op) != NULL_TREE
++		&& SCALAR_FLOAT_TYPE_P (TREE_TYPE (op)))
++	      {
++		pdp11_float_used = true;
++		return;
++	      }
++	  }
++      }
++}
++
+ static void
+ pdp11_file_end (void)
+ {
+   if (TARGET_DEC_ASM)
+     fprintf (asm_out_file, "\t.end\n");
++  /* As native cc does.  This reference is what selects the real floating point
++     output of printf in the 2.11BSD libc, rather than an empty stub.  */
++  else if (pdp11_float_used)
++    fprintf (asm_out_file, "\t.globl\tfltused\n");
+ }
+ 
+ /* Implement TARGET_LEGITIMATE_CONSTANT_P.  */
