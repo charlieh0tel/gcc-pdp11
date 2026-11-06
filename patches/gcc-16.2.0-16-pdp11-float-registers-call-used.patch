@@ -1,0 +1,16 @@
+--- a/gcc/config/pdp11/pdp11.h
++++ b/gcc/config/pdp11/pdp11.h
+@@ -170,10 +170,11 @@
+    and the register where structure-value addresses are passed.
+    Aside from that, you can include as many other registers as you like.  */
+ 
+-/* don't know about fp */
++/* Native code saves no floating point registers, and native libc and libm
++   overwrite fr1 and up, so none survive a call.  */
+ #define CALL_USED_REGISTERS  \
+ {1, 1, 0, 0, 0, 0, 1, 1, \
+- 0, 0, 0, 0, 0, 0, 1, 1, \
++ 1, 1, 1, 1, 1, 1, 1, 1, \
+  1 }
+ 
+ 

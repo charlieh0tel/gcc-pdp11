@@ -27,6 +27,8 @@ extern unsigned long bs32();
 extern unsigned long long bs64();
 extern double round_float();
 extern void *return_address();
+extern double held_across_modf();
+extern double held_across_atof();
 
 /* Values in ascending order, chosen around word boundaries. */
 static long slong_v[] = {
@@ -344,6 +346,13 @@ static void test_float_round()
 	printf("float round done\n");
 }
 
+static void test_float_across_call()
+{
+	if (held_across_modf(2.5) != 10.0) bad("held_across_modf", 0, 0);
+	if (held_across_atof(1.5) != 3.5) bad("held_across_atof", 0, 0);
+	printf("float across call done\n");
+}
+
 static void test_return_address()
 {
 	extern char etext[];
@@ -372,6 +381,7 @@ int main()
 	test_packed();
 	test_longlong_math();
 	test_float_round();
+	test_float_across_call();
 	test_return_address();
 	if (failed == 0)
 		printf("abi: ok\n");

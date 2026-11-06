@@ -199,7 +199,7 @@ giving four pairings of `abi_main.c` and `abi_lib.c`. Native objects come from
 `cc -O -c` on `pdp1183` and link against the patch level 457 libc. GCC uses
 `-std=gnu89` at `-O0`, `-O1`, `-O2`, and `-Os`. `test/math/` is GCC only.
 
-Results with all 15 GCC patches, as 0410 and 0411. `pdp1183` and `pdp1153` give the
+Results with all 16 GCC patches, as 0410 and 0411. `pdp1183` and `pdp1153` give the
 same result, each with native objects it compiled.
 
 | Binary                              | Result                                 |
@@ -282,6 +282,11 @@ rebuild it on its own. Stage `gcc` builds from scratch.
   assignments, casts, and returns round. In a test file, this is 130 bytes of text
   against 148 with rounding after each operation. `920710-1` now fails: it needs
   `16777217L` to be rounded to `float` in a comparison, which this method does not do.
+- `gcc-16.2.0-16-pdp11-float-registers-call-used.patch`: all floating point
+  registers are now call used. Native code saves none, and native libc and libm
+  overwrite `fr1` and up (`modf`, `atof`, `ldiv`, `sin`, `exp`). A value held in
+  `fr4` across such a call was lost at `-O2` and `-Os`. Test: `test_float_across_call`
+  in `test/math/`.
 
 ## GCC 16.2.0 open items
 
@@ -310,7 +315,8 @@ rebuild it on its own. Stage `gcc` builds from scratch.
   `PDP11_TORTURE_LEVEL` sets the level, with `O1` as the default.
 - Status 998 means the program ran past 600 seconds and was stopped. Status 999
   means it could not be transferred or started.
-- Results with all 15 patches, clean rebuild. Of 1692 test files, 117 report
+- Results on hardware with the first 15 patches, clean rebuild. On SIMH, all 16
+  patches give the same result for every test. Of 1692 test files, 117 report
   unsupported. `pdp1183`, `pdp1153`, and SIMH on an 11/83 model give the same result
   for every test at every level:
 

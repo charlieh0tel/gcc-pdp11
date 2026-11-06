@@ -79,3 +79,23 @@ int i_mod(a, b) int a, b; { return a % b; }
 
 double round_float(d) double d; { return (float)d; }
 void *return_address() { return __builtin_return_address(0); }
+
+/* Native modf and atof overwrite fr1 and up, so a double kept in a register has to
+   survive those calls. */
+extern double modf();
+extern double atof();
+double held_across_modf(x) double x; {
+	double whole;
+	double fraction;
+	double tripled;
+
+	tripled = x * 3.0;
+	fraction = modf(x, &whole);
+	return tripled + fraction + whole;
+}
+double held_across_atof(x) double x; {
+	double doubled;
+
+	doubled = x * 2.0;
+	return doubled + atof("0.5");
+}
