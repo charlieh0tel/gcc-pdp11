@@ -32,8 +32,8 @@ COMMANDS = (
 )
 # (keys typed, regex that ends their output, text that must appear in it)
 JOB_CONTROL = (
-    (JOB + b" &" + LINE_END, DASH_PROMPT, b"[1] "),
-    (b"jobs" + LINE_END, DASH_PROMPT, b"Running"),
+    # dash prints nothing when it starts a background job.
+    (JOB + b" & jobs" + LINE_END, DASH_PROMPT, b"Running"),
     (b"fg" + LINE_END, re.escape(JOB) + rb"\r?\n", JOB),
     (CONTROL_Z, DASH_PROMPT, b"Stopped"),
     (b"bg" + LINE_END, DASH_PROMPT, b"[1] " + JOB),

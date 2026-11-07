@@ -22,7 +22,7 @@ def test_each_job_control_step_expects_output() -> None:
 
 
 def test_fg_waits_for_the_job_it_prints_not_its_own_echo() -> None:
-    end = JOB_CONTROL[2][1]
+    end = next(end for keys, end, _ in JOB_CONTROL if keys.startswith(b"fg"))
     assert not re.search(end, b"fg\r\n")
     assert re.search(end, b"fg\r\n" + JOB + b"\r\n")
 
