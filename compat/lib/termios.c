@@ -8,6 +8,10 @@
    Other flags have no driver equivalent. VMIN and VTIME are stored only. */
 
 #include <sys/ioctl.h>
+
+/* The sgtty flag. termios.h replaces this name with the POSIX flag. */
+enum { DRIVER_ECHO = ECHO };
+
 #include <termios.h>
 
 /* VMIN and VTIME as last set, since the driver does not hold them. */
@@ -35,7 +39,7 @@ int tcgetattr(int descriptor, struct termios *terminal) {
       terminal->c_oflag |= ONLCR;
     }
   }
-  if (mode.sg_flags & ECHO) terminal->c_lflag |= ECHO;
+  if (mode.sg_flags & DRIVER_ECHO) terminal->c_lflag |= ECHO;
 
   terminal->c_cc[VERASE] = mode.sg_erase;
   terminal->c_cc[VKILL] = mode.sg_kill;
@@ -58,7 +62,7 @@ int tcsetattr(int descriptor, int action, const struct termios *terminal) {
   struct tchars characters;
   if (ioctl(descriptor, TIOCGETP, &mode) < 0) return -1;
 
-  mode.sg_flags &= ~(RAW | CBREAK | CRMOD | ECHO);
+  mode.sg_flags &= ~(RAW | CBREAK | CRMOD | DRIVER_ECHO);
   if (!(terminal->c_lflag & (ICANON | ISIG)))
     mode.sg_flags |= RAW;
   else if (!(terminal->c_lflag & ICANON))
@@ -66,7 +70,7 @@ int tcsetattr(int descriptor, int action, const struct termios *terminal) {
   if ((terminal->c_iflag & ICRNL) ||
       ((terminal->c_oflag & OPOST) && (terminal->c_oflag & ONLCR)))
     mode.sg_flags |= CRMOD;
-  if (terminal->c_lflag & ECHO) mode.sg_flags |= ECHO;
+  if (terminal->c_lflag & ECHO) mode.sg_flags |= DRIVER_ECHO;
 
   mode.sg_erase = terminal->c_cc[VERASE];
   mode.sg_kill = terminal->c_cc[VKILL];

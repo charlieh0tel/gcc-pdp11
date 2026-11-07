@@ -422,10 +422,15 @@ static void test_time(void) {
   check("time moves", after.tv_sec >= before.tv_sec);
 }
 
+static_assert(ECHO == 0x0001, "POSIX ECHO after sys/ioctl.h");
+
 static void test_terminal(void) {
   struct termios original;
   struct termios changed;
   struct termios read_back;
+  struct sgttyb driver_mode;
+  /* The flag in sg_flags. ECHO here is the POSIX flag. */
+  enum { SGTTY_ECHO = 0x0008 };
   if (!isatty(STDIN_FILENO)) return;
   check("tcgetattr", tcgetattr(STDIN_FILENO, &original) == 0);
   changed = original;
@@ -434,7 +439,9 @@ static void test_terminal(void) {
   changed.c_cc[VTIME] = 1;
   check("tcsetattr", tcsetattr(STDIN_FILENO, TCSANOW, &changed) == 0);
   check("read back", tcgetattr(STDIN_FILENO, &read_back) == 0);
+  check("driver mode", ioctl(STDIN_FILENO, TIOCGETP, &driver_mode) == 0);
   tcsetattr(STDIN_FILENO, TCSANOW, &original);
+  check("driver echo off", !(driver_mode.sg_flags & SGTTY_ECHO));
   check("cbreak", !(read_back.c_lflag & ICANON) && (read_back.c_lflag & ISIG));
   check("no echo", !(read_back.c_lflag & ECHO));
   check("VTIME stored", read_back.c_cc[VTIME] == 1 && read_back.c_cc[VMIN] == 0);

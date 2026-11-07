@@ -411,6 +411,8 @@ driver links 0411, or 0410 with `-Wl,-n`, in the order
   - `ctype.h`: `toupper` and `tolower` change any character.
   - `signal.h`: handlers are `int (*)()`, which C23 reads as taking no arguments.
   - `sys/wait.h`: status macros take a `union wait`.
+  - `sys/ioctl.h`: `ECHO`, `NOFLSH`, and `TOSTOP` are `sgtty` flags with other values
+    than in `termios.h`. `termios.h` keeps its values in either include order.
 - Added or replaced in `libcompat.a`:
   - Replaced: the `printf` family, which returns a count and handles `%lld`, `%zu`,
     `%td`, and `%jd`. `exit`, with `atexit`. `fopen`, `freopen`, and `fdopen`, because

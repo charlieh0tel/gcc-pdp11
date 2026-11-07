@@ -424,6 +424,7 @@ stage_compat_test() {
     files+=("${test_dir}/compat-${level}.0410" "${test_dir}/compat-${level}.0411")
   done
   "${COMPAT_DRIVER}" -Os -o "${test_dir}/nofloat" "${source}/compat_nofloat.c"
+  "${COMPAT_DRIVER}" -c -o "${test_dir}/termios_first.o" "${source}/compat_termios_first.c"
   "${TOOLS}/bin/${TARGET}-nm" "${test_dir}/compat-Os.0411" | grep -q ' _ecvt$' \
     || die "compat test has no floating point output"
   if "${TOOLS}/bin/${TARGET}-nm" "${test_dir}/nofloat" | grep -q ' _ecvt$'; then

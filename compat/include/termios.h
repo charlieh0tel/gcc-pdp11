@@ -3,7 +3,14 @@
 #ifndef _COMPAT_TERMIOS_H_
 #define _COMPAT_TERMIOS_H_
 
+#include <sys/ioctl.h>
 #include <sys/types.h>
+
+/* Native sys/ioctl.h has sgtty flags with these names and other values. With it
+   included here, its guard keeps the POSIX values in either include order. */
+#undef ECHO
+#undef NOFLSH
+#undef TOSTOP
 
 typedef unsigned short tcflag_t;
 typedef unsigned char cc_t;
