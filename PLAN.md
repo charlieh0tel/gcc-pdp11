@@ -418,6 +418,9 @@ driver links 0411, or 0410 with `-Wl,-n`, in the order
     `%td`, and `%jd`. `exit`, with `atexit`. `fopen`, `freopen`, and `fdopen`, because
     native code ignores `+` after `b`. `strcmp`, `strncmp`, `memcmp`, and `memchr`,
     because native code compares signed bytes. GCC folds constant calls as unsigned.
+    `malloc`, `calloc`, `realloc`, and `free`, wrapped with names from `stdlib.h`,
+    because native `free(NULL)` and `realloc(NULL, n)` corrupt the allocator, and
+    `malloc(0)` returns null. Native libc members still call the native functions.
   - Added: `snprintf`, `vsnprintf`, `asprintf`, `vasprintf`, `getline`, `getdelim`,
     `strtod`, `strtoll`, `strtoull`, `atoll`, `div`, `ldiv`, `lldiv`, `labs`, `llabs`,
     `bsearch`, `reallocarray`, `putenv`, `fgetpos`, `fsetpos`, `remove`, `raise`,
@@ -428,11 +431,10 @@ driver links 0411, or 0410 with `-Wl,-n`, in the order
   - Wrappers for struct return: `dbm_fetch`, `dbm_firstkey`, `dbm_nextkey`,
     `inet_makeaddr`.
   - `termios.h` over `TIOCGETP`, `TIOCSETP`, `TIOCSETN`, `TIOCGETC`, and `TIOCSETC`.
-- Limits: `VMIN` and `VTIME` are stored, and `read` ignores them. Native `malloc(0)`
-  returns null. `copysign` sees no negative zero, which the format lacks. Not
-  provided: `vscanf`, `vfscanf`, `vsscanf`, wide character functions,
-  `getopt_long`, `realpath`, `basename`, `dirname`, and `float` math such
-  as `sqrtf`.
+- Limits: `VMIN` and `VTIME` are stored, and `read` ignores them. `copysign` sees no
+  negative zero, which the format lacks. Not provided: `vscanf`, `vfscanf`, `vsscanf`,
+  wide character functions, `getopt_long`, `realpath`, `basename`, `dirname`, and
+  `float` math such as `sqrtf`.
 - Floating point output: a program referencing `fltused` pulls `fltfmt.o`. Others
   pull `nofltfmt.o`, which prints `?`, as native does. `COMPAT_MEMBERS` in `build.sh`
   sets the required archive order. `vfmt.c` must not use floating point.

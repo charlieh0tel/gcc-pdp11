@@ -296,6 +296,43 @@ static void test_string(void) {
 }
 
 /* The bytes are set at run time so that GCC cannot fold the calls. */
+/* A block allocated after each step proves that the allocator survived it, as
+   native code's damage shows only in later calls. */
+static void test_allocator(void) {
+  enum { BLOCKS = 40, BLOCK_SIZE = 64 };
+  char *blocks[BLOCKS];
+  char *block = NULL;
+  free(NULL);
+  for (int i = 0; i < BLOCKS; i++) {
+    block = realloc(NULL, BLOCK_SIZE);
+    check("realloc null", block != NULL);
+    blocks[i] = block;
+    block[0] = i;
+    block[BLOCK_SIZE - 1] = i;
+    free(NULL);
+  }
+  for (int i = 0; i < BLOCKS; i++) {
+    check("block kept", blocks[i][0] == i && blocks[i][BLOCK_SIZE - 1] == i);
+    free(blocks[i]);
+  }
+  block = malloc(0);
+  check("malloc zero", block != NULL);
+  block = realloc(block, 8);
+  check("realloc from zero", block != NULL);
+  block = realloc(block, 0);
+  check("realloc to zero", block != NULL);
+  free(block);
+  block = calloc(0, 8);
+  check("calloc zero", block != NULL);
+  free(block);
+  check("calloc overflow", calloc(SIZE_MAX, 2) == NULL);
+  block = calloc(4, 2);
+  check("calloc clears", block != NULL && block[0] == 0 && block[7] == 0);
+  free(block);
+  void (*const release)(void *) = free;
+  release(malloc(4));
+}
+
 static void test_high_bytes(void) {
   static volatile char high = '\251';
   char with_high[] = "x?y";
@@ -497,6 +534,7 @@ int main(void) {
   test_search();
   test_string();
   test_high_bytes();
+  test_allocator();
   test_math();
   test_setjmp();
   test_signals();

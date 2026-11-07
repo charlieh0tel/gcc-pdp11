@@ -68,8 +68,8 @@ readonly INCLUDE_457_SHA256="4fad8ade1b95494e7ac37b706d1470938faf77cd3221b29f9a9
 # and then satisfies __fmt_float from nofltfmt, not fltfmt. The printf entry points
 # come before vfmt so that it is pulled in the same pass.
 readonly COMPAT_MEMBERS=(math strtod difftime fltfmt vfprintf vsnprintf vfmt nofltfmt
-  asprintf assert ctype exit fopen getline locale memchr memcmp stdio stdlib strcmp
-  string strncmp strtoll termios time unistd wrap)
+  alloc asprintf assert calloc ctype exit fopen getline locale memchr memcmp stdio
+  stdlib strcmp string strncmp strtoll termios time unistd wrap)
 readonly COMPAT_DRIVER="${TOOLS}/bin/pdp11-2bsd-cc"
 
 readonly ALL_STAGES=(fetch binutils gcc apout image sysroot check_bfd libc hello

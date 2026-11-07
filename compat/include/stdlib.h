@@ -43,6 +43,16 @@ long strtol(const char *, char **, int);
 unsigned long strtoul(const char *, char **, int);
 long long strtoll(const char *, char **, int);
 unsigned long long strtoull(const char *, char **, int);
+/* Native free(NULL) and realloc(NULL, n) corrupt the allocator. See lib/alloc.c. */
+#define malloc __compat_malloc
+#define calloc __compat_calloc
+#define realloc __compat_realloc
+#define free __compat_free
+/* Native free(NULL) and realloc(NULL, n) corrupt the allocator. See lib/alloc.c. */
+#define malloc __compat_malloc
+#define calloc __compat_calloc
+#define realloc __compat_realloc
+#define free __compat_free
 void *malloc(size_t);
 void *calloc(size_t, size_t);
 void *realloc(void *, size_t);
