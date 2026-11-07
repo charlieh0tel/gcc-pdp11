@@ -1,24 +1,21 @@
-/* The printf family. Native _doprnt has no bounded output, count, or C99 length
+/* The printf engine. Native _doprnt has no bounded output, count, or C99 length
    modifiers.
 
    This file must not use floating point, or every program would pull fltfmt.o
    through fltused. __fmt_float reads the argument itself. */
 
-#include <limits.h>
-#include <stdarg.h>
-#include <stddef.h>
 #include <stdio.h>
 
 #include "fmt.h"
 
 enum {
-  WORD_BITS = 16,
+  BYTE_BITS = 8,
+  BYTE_MASK = 0377,
   NUMBER_WORDS = 4,
   /* Octal digits of 64 bits. */
   MAX_DIGITS = 22,
   /* Enough for %f of the largest value at the largest precision. */
   FLOAT_BUFFER = 96,
-  UNBUFFERED_TEMP = 128,
 };
 
 enum {
@@ -26,15 +23,6 @@ enum {
   SIZE_CHAR,
   SIZE_LONG,
   SIZE_LONG_LONG,
-};
-
-/* Where output goes. A null file means a string, with room bytes left including
-   the terminator. count is the characters produced, stored or not. */
-struct sink {
-  FILE *file;
-  char *string;
-  size_t room;
-  int count;
 };
 
 /* An integer argument. The first word is the most significant, as in all
@@ -78,16 +66,20 @@ static void emit_field(struct sink *sink, const char *prefix, int zeros,
 static char *to_digits(union number *number, int first, unsigned int base,
                        int upper, char *end) {
   const char *const names = upper ? "0123456789ABCDEF" : "0123456789abcdef";
+  const int base_value = base;
   while (first < NUMBER_WORDS && number->word[first] == 0) first++;
   while (first < NUMBER_WORDS) {
-    unsigned int remainder = 0;
+    /* Divide a byte at a time. The base is at most 16, so each dividend fits in
+       12 bits, and the signed divide instruction does not need libgcc. */
+    int remainder = 0;
     for (int i = first; i < NUMBER_WORDS; i++) {
-      unsigned int word = number->word[i];
-      unsigned long dividend = ((unsigned long)remainder << WORD_BITS) | word;
-      unsigned int quotient = dividend / base;
-      /* Fits a word, so the high words of the product do not matter. */
-      remainder = word - quotient * base;
-      number->word[i] = quotient;
+      const unsigned int word = number->word[i];
+      const int high = (remainder << BYTE_BITS) | (word >> BYTE_BITS);
+      const int high_quotient = high / base_value;
+      const int low = ((high % base_value) << BYTE_BITS) | (word & BYTE_MASK);
+      const int low_quotient = low / base_value;
+      remainder = low % base_value;
+      number->word[i] = ((unsigned int)high_quotient << BYTE_BITS) | low_quotient;
     }
     *--end = names[remainder];
     while (first < NUMBER_WORDS && number->word[first] == 0) first++;
@@ -176,7 +168,7 @@ static void format_string(struct sink *sink, const char *text, int width,
   emit_field(sink, "", 0, text, length, width, flags & ~FMT_ZERO);
 }
 
-static int format(struct sink *sink, const char *fmt, va_list args) {
+int __fmt_format(struct sink *sink, const char *fmt, va_list args) {
   for (; *fmt != '\0'; fmt++) {
     if (*fmt != '%') {
       emit(sink, *fmt);
@@ -275,73 +267,4 @@ static int format(struct sink *sink, const char *fmt, va_list args) {
     }
   }
   return sink->count;
-}
-
-int vfprintf(FILE *file, const char *fmt, va_list args) {
-  char temporary[UNBUFFERED_TEMP];
-  struct sink sink = {file, NULL, 0, 0};
-  const int unbuffered = file->_flag & _IONBF;
-  /* One write per character would be slow on a terminal, so as native _doprnt's
-     callers do, buffer for this call. */
-  if (unbuffered) {
-    file->_flag &= ~_IONBF;
-    file->_ptr = file->_base = temporary;
-    file->_bufsiz = sizeof temporary;
-  }
-  const int count = format(&sink, fmt, args);
-  if (unbuffered) {
-    fflush(file);
-    file->_flag |= _IONBF;
-    file->_base = NULL;
-    file->_bufsiz = 0;
-    file->_cnt = 0;
-  }
-  return ferror(file) ? -1 : count;
-}
-
-int vprintf(const char *fmt, va_list args) {
-  return vfprintf(stdout, fmt, args);
-}
-
-int vsnprintf(char *string, size_t size, const char *fmt, va_list args) {
-  struct sink sink = {NULL, string, size, 0};
-  const int count = format(&sink, fmt, args);
-  if (size > 0) *sink.string = '\0';
-  return count;
-}
-
-int vsprintf(char *string, const char *fmt, va_list args) {
-  return vsnprintf(string, SSIZE_MAX, fmt, args);
-}
-
-int printf(const char *fmt, ...) {
-  va_list args;
-  va_start(args, fmt);
-  const int count = vfprintf(stdout, fmt, args);
-  va_end(args);
-  return count;
-}
-
-int fprintf(FILE *file, const char *fmt, ...) {
-  va_list args;
-  va_start(args, fmt);
-  const int count = vfprintf(file, fmt, args);
-  va_end(args);
-  return count;
-}
-
-int sprintf(char *string, const char *fmt, ...) {
-  va_list args;
-  va_start(args, fmt);
-  const int count = vsprintf(string, fmt, args);
-  va_end(args);
-  return count;
-}
-
-int snprintf(char *string, size_t size, const char *fmt, ...) {
-  va_list args;
-  va_start(args, fmt);
-  const int count = vsnprintf(string, size, fmt, args);
-  va_end(args);
-  return count;
 }

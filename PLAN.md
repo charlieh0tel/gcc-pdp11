@@ -429,8 +429,10 @@ driver links 0411, or 0410 with `-Wl,-n`, in the order
 - Floating point output: a program referencing `fltused` pulls `fltfmt.o`. Others
   pull `nofltfmt.o`, which prints `?`, as native does. `COMPAT_MEMBERS` in `build.sh`
   sets the required archive order. `vfmt.c` must not use floating point.
-- Text of a program calling `printf` once: 5094 bytes, against 3086 with native
-  `printf`.
+- Text of a program calling `printf` once: 4776 bytes, against 3086 with native
+  `printf`. `vfmt.o` and `vfprintf.o` are 2596 bytes of that. Native `doprnt.o`,
+  `strout.o`, and `printf.o` are 994. `vfmt.c` divides by bytes so that it does not
+  link libgcc 32-bit division.
 - Stage `compat_test`: `test/compat/compat_test.c` at `-O0`, `-O1`, `-O2`, and `-Os`, as
   0410 and 0411, on `PDP11_HOST`. Passes on `pdp1183` and `pdp1153`.
 - Patch level 457 headers: `dl/pl457/2.11BSD-pl457-usr-include.tar`, SHA-256
