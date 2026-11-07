@@ -75,7 +75,7 @@ check subshell "$(x=1; (x=2); echo "$x")" 1
 check test-file "$([ -f /bin/sh ] && echo yes)" yes
 check test-dir "$([ -d /nonexistent ] || echo no)" no
 check test-read "$([ -r /etc/passwd ] && echo yes)" yes
-check printf "$(printf '%05d|%s|%x' 42 str 255)" "00042|str|ff"
+check echo-escape "$(echo 'x\101\c'; echo y)" xAy
 check external "$(/bin/echo external)" external
 check background "$(sleep 0 & wait $!; echo $?)" 0
 check export "$(VALUE=seen /bin/sh -c 'echo $VALUE')" seen

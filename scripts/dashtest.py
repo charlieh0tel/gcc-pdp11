@@ -2,12 +2,14 @@
 
 dashtest.py HOST DIRECTORY
     Start the uploaded dash in DIRECTORY, type commands at its prompt, and check
-    the results. The password comes from the PDP11_PASSWORD environment variable,
+    the results. Then run a job in the background, bring it to the foreground,
+    stop it with control-Z, continue it in the background, and kill it. The password comes from the PDP11_PASSWORD environment variable,
     and the account from PDP11_USER (default ch).
 """
 
 import argparse
 import os
+import re
 import sys
 
 from guest import GuestError
@@ -15,6 +17,10 @@ from remote import DEFAULT_USER, PROMPT, Telnet
 
 DASH_PROMPT = rb"\$ $"
 CONTROL_D = b"\x04"
+CONTROL_Z = b"\x1a"
+LINE_END = b"\r\n"
+# The background job, which fg prints before it waits.
+JOB = b"sleep 30"
 # (line typed at the prompt, text that must appear in its output)
 COMMANDS = (
     (b"echo $((6 * 7))", b"42"),
@@ -24,18 +30,39 @@ COMMANDS = (
     (b"false; echo status $?", b"status 1"),
     (b"no_such_command_here; echo after $?", b"after 127"),
 )
+# (keys typed, regex that ends their output, text that must appear in it)
+JOB_CONTROL = (
+    (JOB + b" &" + LINE_END, DASH_PROMPT, b"[1] "),
+    (b"jobs" + LINE_END, DASH_PROMPT, b"Running"),
+    (b"fg" + LINE_END, re.escape(JOB) + rb"\r?\n", JOB),
+    (CONTROL_Z, DASH_PROMPT, b"Stopped"),
+    (b"bg" + LINE_END, DASH_PROMPT, b"[1] " + JOB),
+    (b"jobs" + LINE_END, DASH_PROMPT, b"Running"),
+    (b"kill %1; sleep 1; jobs" + LINE_END, DASH_PROMPT, b"Terminated"),
+)
+
+
+def reply_to(keys: bytes, output: bytes) -> bytes:
+    """Return the output after the echo of the typed keys, or all of it."""
+    return output.split(keys.strip(), 1)[-1]
+
+
+def check_step(session: Telnet, keys: bytes, end: bytes, expected: bytes) -> None:
+    """Type keys, wait for end, and check that the reply holds expected."""
+    session.send_keys(keys)
+    reply = reply_to(keys, session.expect(end))
+    if expected not in reply:
+        raise GuestError(f"{keys!r} printed {reply!r}")
 
 
 def run_commands(session: Telnet) -> None:
-    """Start dash, check each command, and leave with end of file."""
-    session.send_keys(b"./dash -i\r\n")
+    """Start dash, check each command and job control, and leave with end of file."""
+    session.send_keys(b"./dash -i" + LINE_END)
     session.expect(DASH_PROMPT)
     for command, expected in COMMANDS:
-        session.send_keys(command + b"\r\n")
-        output = session.expect(DASH_PROMPT)
-        reply = output.split(command, 1)[-1]
-        if expected not in reply:
-            raise GuestError(f"{command!r} printed {reply!r}")
+        check_step(session, command + LINE_END, DASH_PROMPT, expected)
+    for keys, end, expected in JOB_CONTROL:
+        check_step(session, keys, end, expected)
     session.send_keys(CONTROL_D)
     session.expect(PROMPT)
 

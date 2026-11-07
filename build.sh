@@ -472,7 +472,7 @@ stage_kilo_test() {
 stage_dash() {
   local -r dash_dir="${BUILD}/dash"
   local -r host_dir="${BUILD}/dash-host"
-  local -r common_flags="-Os -w -DJOBS=0"
+  local -r common_flags="-Os -w -DNO_PRINTF_BUILTIN"
   local -r small_flags="-include ${REPO}/patches/dash-2.11bsd.h -DHAVE_STRTOIMAX -DHAVE_STRTOUMAX"
   fetch_file "http://gondor.apana.org.au/~herbert/dash/files/${DASH}.tar.gz" \
     "${DL}/dash/${DASH}.tar.gz" "${DASH_SHA256}"
