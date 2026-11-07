@@ -424,7 +424,8 @@ driver links 0411, or 0410 with `-Wl,-n`, in the order
     `%td`, and `%jd`. `exit`, with `atexit`. `fopen`, `freopen`, and `fdopen`, because
     native code ignores `+` after `b`. `strcmp`, `strncmp`, `memcmp`, and `memchr`,
     because native code compares signed bytes. GCC folds constant calls as unsigned.
-    `getpgrp` takes no argument.
+    `setjmp` and `longjmp`, because native `longjmp` restores `r2` to `r4` by walking `csv`
+    frames, and GCC code faults or gets wrong values. `getpgrp` takes no argument.
     `getgroups` returns the count for a size of 0.
     `malloc`, `calloc`, `realloc`, and `free`, wrapped with names from `stdlib.h`,
     because native `free(NULL)` and `realloc(NULL, n)` corrupt the allocator, and
@@ -436,7 +437,7 @@ driver links 0411, or 0410 with `-Wl,-n`, in the order
     `strtok_r`, `strcoll`, `strxfrm`, `fmod`, `trunc`, `round`, `copysign`, `clock`,
     `difftime`, `mktime`, `clock_gettime`, `nanosleep`, `setlocale`, `localeconv`, and
     function forms of the `ctype.h` and `stdio.h` macros. `stpncpy`, `strsignal`,
-    `setpgid`, `tcgetpgrp`, and `tcsetpgrp`. For the C locale,
+    `setpgid`, `tcgetpgrp`, `tcsetpgrp`, `sigsetjmp`, and `siglongjmp`. For the C locale,
     `mbrtowc`, `mbrlen`, `mbsinit`, `mbsrtowcs`, `wcrtomb`, `wcschr`, `wcslen`, `wcwidth`,
     `wctype`, `iswctype`, and the `isw` functions.
   - Wrappers for struct return: `dbm_fetch`, `dbm_firstkey`, `dbm_nextkey`,

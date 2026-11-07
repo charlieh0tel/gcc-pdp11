@@ -71,7 +71,7 @@ readonly INCLUDE_457_SHA256="4fad8ade1b95494e7ac37b706d1470938faf77cd3221b29f9a9
 # come before vfmt so that it is pulled in the same pass.
 readonly COMPAT_MEMBERS=(math strtod difftime fltfmt vfprintf vsnprintf vfmt nofltfmt
   alloc asprintf assert bsearch calloc ctype exit fopen getline locale memchr memcmp
-  putenv stdio stdlib strcmp string strncmp strsignal strtoll termios time unistd wchar wctype
+  putenv setjmp stdio stdlib strcmp string strncmp strsignal strtoll termios time unistd wchar wctype
   wrap)
 readonly COMPAT_DRIVER="${TOOLS}/bin/pdp11-2bsd-cc"
 

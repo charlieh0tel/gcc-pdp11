@@ -433,6 +433,42 @@ __attribute__((noinline)) static int jump_outer(int value) {
   return local;
 }
 
+/* Use every register that a callee must save, then jump past this frame. */
+__attribute__((noinline)) static void clobber_and_jump(int value) {
+  volatile int source = value;
+  register int first = source + 1;
+  register int second = source + 2;
+  register int third = source + 3;
+  register int fourth = source + 4;
+  for (int i = 0; i < source; i++) {
+    first += second;
+    second += third;
+    third += fourth;
+    fourth += first;
+  }
+  if (first + second + third + fourth != 0) longjmp(jump_target, value);
+  longjmp(jump_target, value + 1);
+}
+
+__attribute__((noinline)) static int catch_jump(int value) {
+  if (setjmp(jump_target) == 0) clobber_and_jump(value);
+  return 1;
+}
+
+/* Native longjmp fails this, as it restores registers from csv frames. */
+static void test_longjmp_registers(void) {
+  volatile int source = 100;
+  register int first = source + 1;
+  register int second = source + 2;
+  register int third = source + 3;
+  for (int i = 0; i < 3; i++) {
+    check("longjmp returns", catch_jump(i + 5) == 1);
+    check("longjmp first", first == source + 1);
+    check("longjmp second", second == source + 2);
+    check("longjmp third", third == source + 3);
+  }
+}
+
 static void test_setjmp(void) {
   volatile int kept = 1234;
   register int in_register = 77;
@@ -594,6 +630,7 @@ int main(void) {
   test_allocator();
   test_math();
   test_setjmp();
+  test_longjmp_registers();
   test_signals();
   test_process();
   test_time();
