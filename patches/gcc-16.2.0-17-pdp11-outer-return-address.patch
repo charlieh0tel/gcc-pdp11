@@ -1,0 +1,20 @@
+--- a/gcc/config/pdp11/pdp11.h
++++ b/gcc/config/pdp11/pdp11.h
+@@ -390,11 +390,13 @@
+ 
+ /* The return address is just below the arguments, with or without a frame
+    pointer.  An outer frame can only be reached through the frame pointer chain,
+-   and its saved r5 is at the frame pointer only if it saves no other registers.  */
++   and its saved r5 is at the frame pointer only if it saves no other registers,
++   so a count above 0 gives 0, which the documentation allows.  */
+ #define RETURN_ADDR_RTX(COUNT, FRAME)					\
+-  gen_frame_mem (Pmode, (COUNT) == 0					\
+-		 ? plus_constant (Pmode, arg_pointer_rtx, -UNITS_PER_WORD) \
+-		 : plus_constant (Pmode, (FRAME), UNITS_PER_WORD))
++  ((COUNT) == 0								\
++   ? gen_frame_mem (Pmode,						\
++		    plus_constant (Pmode, arg_pointer_rtx, -UNITS_PER_WORD)) \
++   : const0_rtx)
+ 
+ 
+ /* Addressing modes, and classification of registers for them.  */

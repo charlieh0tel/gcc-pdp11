@@ -262,8 +262,7 @@ rebuild it on its own. Stage `gcc` builds from scratch.
   because a multiword compare can stop after one word.
 - `gcc-16.2.0-11-pdp11-return-address.patch`: `__builtin_return_address(0)` read
   `2(sp)` in a function with no frame pointer. It now reads just below the
-  arguments. A count above 0 follows the frame pointer chain, which is right only
-  for a caller that saves no registers other than `r5`.
+  arguments.
 - `gcc-16.2.0-12-pdp11-libgcc-bit-operations.patch`: libgcc lacked `__ffshi2`,
   `__clzhi2`, `__ctzhi2`, `__clrsbhi2`, `__popcounthi2`, and `__parityhi2`, which GCC
   calls for 16-bit `int`.
@@ -287,6 +286,10 @@ rebuild it on its own. Stage `gcc` builds from scratch.
   overwrite `fr1` and up (`modf`, `atof`, `ldiv`, `sin`, `exp`). A value held in
   `fr4` across such a call was lost at `-O2` and `-Os`. Test: `test_float_across_call`
   in `test/math/`.
+- `gcc-16.2.0-17-pdp11-outer-return-address.patch`: `__builtin_return_address` with
+  a count above 0 returns 0. It used to follow the frame pointer chain, which is
+  right only for a caller that saves no registers other than `r5`. Code without the
+  builtin is unchanged at every level (`test/abi`, `test/math`, `test/compat`).
 
 ## GCC 16.2.0 open items
 
@@ -315,9 +318,10 @@ rebuild it on its own. Stage `gcc` builds from scratch.
   `PDP11_TORTURE_LEVEL` sets the level, with `O1` as the default.
 - Status 998 means the program ran past 600 seconds and was stopped. Status 999
   means it could not be transferred or started.
-- Results with all 16 patches, clean rebuild. Of 1692 test files, 117 report
-  unsupported. `pdp1183`, `pdp1153`, and SIMH on an 11/83 model give the same result
-  for every test at every level. Minutes are for both machines running at once:
+- Results with the first 16 patches, clean rebuild. On SIMH, all 17 patches give
+  the same result for every test. Of 1692 test files, 117 report unsupported.
+  `pdp1183`, `pdp1153`, and SIMH on an 11/83 model give the same result for every
+  test at every level. Minutes are for both machines running at once:
 
 | Level | Ran and passed | Failed at run time | Failed to compile | Internal errors | `.sum` pass/fail/unresolved | Minutes, hardware |
 |-------|----------------|--------------------|-------------------|-----------------|-----------------------------|-------------------|
@@ -328,7 +332,7 @@ rebuild it on its own. Stage `gcc` builds from scratch.
 
 - SIMH takes 12 minutes per level.
 - `PDP11_TORTURE_COMPAT=1` uses the headers and library from stage `compat`. Results
-  on SIMH with all 16 patches:
+  on SIMH with all 17 patches:
 
 | Level | Ran and passed | Failed at run time | Failed to compile | Internal errors | `.sum` pass/fail/unresolved |
 |-------|----------------|--------------------|-------------------|-----------------|-----------------------------|
