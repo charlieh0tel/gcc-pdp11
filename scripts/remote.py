@@ -127,11 +127,15 @@ class Telnet:
             if replies:
                 self.sock.sendall(replies)
 
-    def _type(self, text: str) -> None:
-        """Type a line one byte at a time, ending in CR LF."""
-        for byte in text.encode() + b"\r\n":
+    def send_keys(self, keys: bytes) -> None:
+        """Type bytes one at a time, as a person at a terminal would."""
+        for byte in keys:
             self.sock.sendall(bytes([byte]))
             time.sleep(TYPING_SECONDS)
+
+    def _type(self, text: str) -> None:
+        """Type a line, ending in CR LF."""
+        self.send_keys(text.encode() + b"\r\n")
 
     def run(self, command: str, timeout: float = COMMAND_TIMEOUT_SECONDS) -> bytes:
         """Run a shell command and return its output after the echoed command."""

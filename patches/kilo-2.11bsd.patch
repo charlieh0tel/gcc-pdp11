@@ -1,0 +1,34 @@
+--- a/kilo.c	2026-11-06 21:11:51.778765897 -0800
++++ b/kilo.c	2026-11-06 21:11:51.779343951 -0800
+@@ -259,7 +259,16 @@
+     while(1) {
+         switch(c) {
+         case ESC:    /* escape sequence */
+-            /* If this is just an ESC, we'll timeout here. */
++            /* If this is just an ESC, we'll timeout here. 2.11BSD read ignores
++             * VTIME, so wait for the next byte with select, longer than 100 ms
++             * because a busy machine can take that long to deliver it. */
++            {
++                fd_set ready;
++                struct timeval wait = {0,500000};
++                FD_ZERO(&ready);
++                FD_SET(fd,&ready);
++                if (select(fd+1,&ready,NULL,NULL,&wait) <= 0) return ESC;
++            }
+             if (read(fd,seq,1) == 0) return ESC;
+             if (read(fd,seq+1,1) == 0) return ESC;
+ 
+@@ -1294,10 +1303,12 @@
+         exit(1);
+     }
+ 
++    /* Raw mode first: a terminal with no window size is asked for it, and the
++     * reply must not wait for a newline. */
++    enableRawMode(STDIN_FILENO);
+     initEditor();
+     editorSelectSyntaxHighlight(argv[1]);
+     editorOpen(argv[1]);
+-    enableRawMode(STDIN_FILENO);
+     editorSetStatusMessage(
+         "HELP: Ctrl-S = save | Ctrl-Q = quit | Ctrl-F = find");
+     while(1) {

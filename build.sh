@@ -12,7 +12,7 @@
 #   sysroot_457 hello_457 run_hardware abi_native abi_link abi_hardware
 #   abi_guest torture
 # They need PDP11_PASSWORD. Stage compat needs sysroot_457, and compat_test also
-# uses a real machine. Stage torture_simh runs the torture tests on SIMH
+# uses a real machine. Stage kilo needs compat, and kilo_test uses a real machine. Stage torture_simh runs the torture tests on SIMH
 # instead, using the sysroot_457 files. Optional settings:
 #   PDP11_USER        account (default ch)
 #   PDP11_HOST        machine for fetching and native compiles
@@ -52,6 +52,8 @@ readonly GCC="gcc-16.2.0"
 readonly GCC_SHA256="e6738e29597f733270731aa90600f37ffdc045079dfc27ec7e8192cc81085c3e"
 readonly APOUT_COMMIT="e469976542b1e28c90a504c69bdf0bc0704764ef"
 readonly APOUT_SHA256="489bc06dbb31163b5123033bebc0c071047194fddcbb37303d8e721a8961b6e3"
+readonly KILO_COMMIT="323d93b29bd89a2cb446de90c4ed4fea1764176e"
+readonly KILO_SHA256="79e62c23fdf369fa0cbbeaab9fd8ae2848dcc0156faf6efc89ea274528b39723"
 readonly KIT="211bsd_rpset.tgz"
 readonly KIT_SHA256="91737bebeb6c3c909b3b09b94741bf5b6d3042976902100d3a7d60511eb2f6f7"
 readonly DISK="211bsd_rp.dsk"
@@ -433,6 +435,30 @@ stage_compat_test() {
   files+=("${test_dir}/nofloat")
   remote put "${HARDWARE_HOST}" "${REMOTE_DIR}" "${files[@]}"
   remote run "${HARDWARE_HOST}" "${REMOTE_DIR}" "compat: ok" "${files[@]}"
+}
+
+# Build the kilo editor with the compat driver at each optimization level.
+stage_kilo() {
+  local -r kilo_dir="${BUILD}/kilo"
+  local level
+  fetch_file "https://github.com/antirez/kilo/archive/${KILO_COMMIT}.tar.gz" \
+    "${DL}/kilo/kilo-${KILO_COMMIT}.tar.gz" "${KILO_SHA256}"
+  rm -rf "${SRC:?}/kilo" "${kilo_dir}"
+  mkdir -p "${SRC}/kilo" "${kilo_dir}"
+  tar xzf "${DL}/kilo/kilo-${KILO_COMMIT}.tar.gz" -C "${SRC}/kilo" --strip-components=1
+  patch -d "${SRC}/kilo" -p1 --quiet <"${REPO}/patches/kilo-2.11bsd.patch"
+  for level in ${ABI_LEVELS}; do
+    "${COMPAT_DRIVER}" "-${level}" -Wall -Wextra -Wno-char-subscripts \
+      -Wno-unterminated-string-initialization -o "${kilo_dir}/kilo-${level}" \
+      "${SRC}/kilo/kilo.c"
+  done
+  "${COMPAT_DRIVER}" -Os -Wl,-n -w -o "${kilo_dir}/kilo-0410" "${SRC}/kilo/kilo.c"
+}
+
+# Edit a file with each kilo binary in a telnet session on a real machine.
+stage_kilo_test() {
+  python3 "${REPO}/scripts/kilotest.py" "${HARDWARE_HOST}" "${REMOTE_DIR}" \
+    "${BUILD}"/kilo/kilo-*
 }
 
 # Run GCC's execute tests through DejaGnu. The server to start is the rest of

@@ -444,6 +444,14 @@ driver links 0411, or 0410 with `-Wl,-n`, in the order
   link libgcc 32-bit division.
 - Stage `compat_test`: `test/compat/compat_test.c` at `-O0`, `-O1`, `-O2`, and `-Os`, as
   0410 and 0411, on `PDP11_HOST`. Passes on `pdp1183` and `pdp1153`.
+- Stage `kilo` builds the `kilo` editor at commit `323d93b` with
+  `patches/kilo-2.11bsd.patch`. Stage `kilo_test` runs `scripts/kilotest.py`, which
+  creates and reopens a file through telnet at each level, and as 0410. The patch waits
+  500 ms for the byte after `ESC` with `select`, because `read` ignores `VTIME`, and at
+  100 ms a loaded 11/83 splits arrow keys. It also enters raw mode before asking the
+  terminal for its size. `ws_col` is 0 unless set with `stty`, and the reply must not
+  wait for a newline.
+- `kilo` at `-Os`, patched: text 19588 bytes, data 2626, bss 188.
 - Patch level 457 headers: `dl/pl457/2.11BSD-pl457-usr-include.tar`, SHA-256
   `4fad8ade1b95494e7ac37b706d1470938faf77cd3221b29f9a9363183a8ad0ee`, from TUHS
   tape 457. All 253 `.h` files reachable through its `usr/include` match `pdp1183`
