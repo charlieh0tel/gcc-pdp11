@@ -315,17 +315,16 @@ rebuild it on its own. Stage `gcc` builds from scratch.
   `PDP11_TORTURE_LEVEL` sets the level, with `O1` as the default.
 - Status 998 means the program ran past 600 seconds and was stopped. Status 999
   means it could not be transferred or started.
-- Results on hardware with the first 15 patches, clean rebuild. On SIMH, all 16
-  patches give the same result for every test. Of 1692 test files, 117 report
+- Results with all 16 patches, clean rebuild. Of 1692 test files, 117 report
   unsupported. `pdp1183`, `pdp1153`, and SIMH on an 11/83 model give the same result
-  for every test at every level:
+  for every test at every level. Minutes are for both machines running at once:
 
 | Level | Ran and passed | Failed at run time | Failed to compile | Internal errors | `.sum` pass/fail/unresolved | Minutes, hardware |
 |-------|----------------|--------------------|-------------------|-----------------|-----------------------------|-------------------|
-| `-O0` | 1533           | 18                 | 25                | 0               | 3084/43/25                  | 81 to 82          |
-| `-O1` | 1535           | 15                 | 25                | 0               | 3085/40/25                  | 78                |
-| `-O2` | 1536           | 15                 | 25                | 0               | 3087/40/25                  | 78                |
-| `-Os` | 1537           | 15                 | 25                | 0               | 3089/40/25                  | 78 to 79          |
+| `-O0` | 1533           | 18                 | 25                | 0               | 3084/43/25                  | 85 to 87          |
+| `-O1` | 1535           | 15                 | 25                | 0               | 3085/40/25                  | 86 to 89          |
+| `-O2` | 1536           | 15                 | 25                | 0               | 3087/40/25                  | 78 to 79          |
+| `-Os` | 1537           | 15                 | 25                | 0               | 3089/40/25                  | 79 to 80          |
 
 - SIMH takes 12 minutes per level.
 - `PDP11_TORTURE_COMPAT=1` uses the headers and library from stage `compat`. Results
