@@ -12,7 +12,8 @@
 #   sysroot_457 hello_457 run_hardware abi_native abi_link abi_hardware
 #   abi_guest torture
 # They need PDP11_PASSWORD. Stage compat needs sysroot_457, and compat_test also
-# uses a real machine. Stage kilo needs compat, and kilo_test uses a real machine. Stage torture_simh runs the torture tests on SIMH
+# uses a real machine. Stages kilo and dash need compat, and kilo_test and dash_test
+# use a real machine. Stage torture_simh runs the torture tests on SIMH
 # instead, using the sysroot_457 files. Optional settings:
 #   PDP11_USER        account (default ch)
 #   PDP11_HOST        machine for fetching and native compiles
@@ -52,6 +53,8 @@ readonly GCC="gcc-16.2.0"
 readonly GCC_SHA256="e6738e29597f733270731aa90600f37ffdc045079dfc27ec7e8192cc81085c3e"
 readonly APOUT_COMMIT="e469976542b1e28c90a504c69bdf0bc0704764ef"
 readonly APOUT_SHA256="489bc06dbb31163b5123033bebc0c071047194fddcbb37303d8e721a8961b6e3"
+readonly DASH="dash-0.5.13.5"
+readonly DASH_SHA256="40090101a2a491f13e901d3d48e90414f26634628b9bfff35ff540363c227a7d"
 readonly KILO_COMMIT="323d93b29bd89a2cb446de90c4ed4fea1764176e"
 readonly KILO_SHA256="79e62c23fdf369fa0cbbeaab9fd8ae2848dcc0156faf6efc89ea274528b39723"
 readonly KIT="211bsd_rpset.tgz"
@@ -461,6 +464,44 @@ stage_kilo() {
 stage_kilo_test() {
   python3 "${REPO}/scripts/kilotest.py" "${HARDWARE_HOST}" "${REMOTE_DIR}" \
     "${BUILD}"/kilo/kilo-*
+}
+
+# Build dash with the compat driver, with its text cut to fit in 64K. mksignames runs
+# on the host, so it reads signal numbers from a header made from the native one.
+# builtins.def comes from the preprocessor, so it is made without the forced include.
+stage_dash() {
+  local -r dash_dir="${BUILD}/dash"
+  local -r host_dir="${BUILD}/dash-host"
+  local -r common_flags="-Os -w -DJOBS=0"
+  local -r small_flags="-include ${REPO}/patches/dash-2.11bsd.h -DHAVE_STRTOIMAX -DHAVE_STRTOUMAX"
+  fetch_file "http://gondor.apana.org.au/~herbert/dash/files/${DASH}.tar.gz" \
+    "${DL}/dash/${DASH}.tar.gz" "${DASH_SHA256}"
+  rm -rf "${SRC:?}/dash" "${dash_dir}" "${host_dir}"
+  mkdir -p "${SRC}/dash" "${dash_dir}" "${host_dir}"
+  tar xzf "${DL}/dash/${DASH}.tar.gz" -C "${SRC}/dash" --strip-components=1
+  patch -d "${SRC}/dash" -p1 --quiet <"${REPO}/patches/dash-2.11bsd.patch"
+  grep -E '^#define[[:space:]]+(SIG[A-Z0-9]+|NSIG)[[:space:]]' \
+    "${SYSROOT_457}/sys/h/signal.h" | grep -vE 'SIG_|SIGSTKSZ|MINSIG' \
+    >"${host_dir}/signal.h"
+  (
+    cd "${dash_dir}"
+    "${SRC}/dash/configure" --host=pdp11-aout --without-libedit --disable-fnmatch \
+      --disable-glob --disable-lineno --disable-memfd-create \
+      ac_cv_func_getrlimit=no CC="${COMPAT_DRIVER}" CFLAGS="${common_flags}" \
+      CC_FOR_BUILD="gcc -I${host_dir}"
+    make -C src builtins.def
+    make -j"${JOBS}" CFLAGS="${common_flags} ${small_flags}"
+  ) >"${BUILD}/dash.log" 2>&1 || die "dash failed: ${BUILD}/dash.log"
+}
+
+# Run the test script and an interactive session with dash on a real machine.
+stage_dash_test() {
+  remote put "${HARDWARE_HOST}" "${REMOTE_DIR}" "${BUILD}/dash/src/dash" \
+    "${REPO}/test/dash/dash_test.sh"
+  remote sh "${HARDWARE_HOST}" "${REMOTE_DIR}" "chmod 755 dash" \
+    "./dash dash_test.sh" | grep -a '^dash: ok' \
+    || die "dash test failed on ${HARDWARE_HOST}"
+  python3 "${REPO}/scripts/dashtest.py" "${HARDWARE_HOST}" "${REMOTE_DIR}"
 }
 
 # Run GCC's execute tests through DejaGnu. The server to start is the rest of

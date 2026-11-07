@@ -1,0 +1,195 @@
+--- a/src/bltin/printf.c
++++ b/src/bltin/printf.c
+@@ -42,7 +42,6 @@
+ 
+ static int	 conv_escape_str(char *, char **);
+ static int	 getchr(void);
+-static double	 getdouble(void);
+ static uintmax_t getuintmax(int);
+ static char	*getstr(void);
+ static char	*mklong(const char *, const char *);
+@@ -249,18 +248,6 @@
+ 				PF(start, p);
+ 				break;
+ 			}
+-			case 'a':
+-			case 'A':
+-			case 'e':
+-			case 'E':
+-			case 'f':
+-			case 'F':
+-			case 'g':
+-			case 'G': {
+-				double p = getdouble();
+-				PF(start, p);
+-				break;
+-			}
+ 			default:
+ 				error("%s: invalid directive", start);
+ 			}
+@@ -534,26 +521,6 @@
+ 	return val;
+ }
+ 
+-static double
+-getdouble(void)
+-{
+-	double val;
+-	char *cp, *ep;
+-
+-	cp = *gargv;
+-	if (cp == NULL)
+-		return 0;
+-	gargv++;
+-
+-	if (*cp == '\"' || *cp == '\'')
+-		return (unsigned char) cp[1];
+-
+-	errno = 0;
+-	val = strtod(cp, &ep);
+-	check_conversion(cp, ep);
+-	return val;
+-}
+-
+ static void
+ check_conversion(const char *s, const char *ep)
+ {
+--- a/src/bltin/times.c
++++ b/src/bltin/times.c
+@@ -15,28 +15,14 @@
+ int timescmd(int argc, char *argv[]) {
+ 	struct tms buf;
+ 	long int clk_tck = sysconf(_SC_CLK_TCK);
+-	int mutime, mstime, mcutime, mcstime;
+-	double utime, stime, cutime, cstime;
+ 
+ 	times(&buf);
+ 
+-	utime = (double)buf.tms_utime / clk_tck;
+-	mutime = utime / 60;
+-	utime -= mutime * 60.0;
+-
+-	stime = (double)buf.tms_stime / clk_tck;
+-	mstime = stime / 60;
+-	stime -= mstime * 60.0;
+-
+-	cutime = (double)buf.tms_cutime / clk_tck;
+-	mcutime = cutime / 60;
+-	cutime -= mcutime * 60.0;
+-
+-	cstime = (double)buf.tms_cstime / clk_tck;
+-	mcstime = cstime / 60;
+-	cstime -= mcstime * 60.0;
+-
+-	printf("%dm%fs %dm%fs\n%dm%fs %dm%fs\n", mutime, utime, mstime, stime,
+-	       mcutime, cutime, mcstime, cstime);
++	/* Whole seconds, to link no floating point. */
++	printf("%ldm%lds %ldm%lds\n%ldm%lds %ldm%lds\n",
++	       buf.tms_utime / clk_tck / 60, buf.tms_utime / clk_tck % 60,
++	       buf.tms_stime / clk_tck / 60, buf.tms_stime / clk_tck % 60,
++	       buf.tms_cutime / clk_tck / 60, buf.tms_cutime / clk_tck % 60,
++	       buf.tms_cstime / clk_tck / 60, buf.tms_cstime / clk_tck % 60);
+ 	return 0;
+ }
+--- a/src/expand.c
++++ b/src/expand.c
+@@ -1730,9 +1730,6 @@
+ 
+ 		if (*dname == '.' && !matchdot)
+ 			goto check_int;
+-		if (c && dp->d_type != DT_DIR && dp->d_type != DT_LNK &&
+-		    dp->d_type != DT_UNKNOWN)
+-			goto check_int;
+ 		len = strlen(dname) + 1;
+ 		p = dname;
+ 		if (!FNMATCH_IS_ENABLED) {
+--- a/src/input.c
++++ b/src/input.c
+@@ -132,13 +132,13 @@
+ void input_init(void)
+ {
+ 	struct stdin_state *st = &stdin_state;
+-	struct termios tios;
+ 	int istty;
+ 
+-	istty = tcgetattr(0, &tios) + 1;
++	/* isatty links far less than tcgetattr. */
++	istty = isatty(0);
+ 	stdin_istty = istty;
+ 	if (istty)
+-		st->bufferable = tios.c_lflag & ICANON;
++		st->bufferable = 1;
+ 	else {
+ 		st->seekable = lseek(0, 0, SEEK_CUR) + 1;
+ 		st->bufferable = !!st->seekable;
+--- a/src/mail.c
++++ b/src/mail.c
+@@ -59,57 +59,14 @@
+ 
+ 
+ 
+-/*
+- * Print appropriate message(s) if mail has arrived.  If changed is set,
+- * then the value of MAIL has changed, so we just update the values.
+- */
+-
++/* Not supported, to save text. */
+ void
+ chkmail(void)
+ {
+-	const char *mpath;
+-	char *p;
+-	char *q;
+-	time_t *mtp;
+-	struct stackmark smark;
+-	struct stat64 statb;
+-
+-	setstackmark(&smark);
+-	mpath = mpathset() ? mpathval() : mailval();
+-	for (mtp = mailtime; mtp < mailtime + MAXMBOXES; mtp++) {
+-		int len;
+-
+-		len = padvance_magic(&mpath, nullstr, 2);
+-		if (len < 0)
+-			break;
+-		p = stackblock();
+-		if (*p == '\0')
+-			continue;
+-		for (q = p ; *q ; q++);
+-#ifdef DEBUG
+-		if (q[-1] != '/')
+-			abort();
+-#endif
+-		q[-1] = '\0';			/* delete trailing '/' */
+-		if (stat64(p, &statb) < 0) {
+-			*mtp = 0;
+-			continue;
+-		}
+-		if (!changed && statb.st_mtime != *mtp) {
+-			outfmt(
+-				&errout, snlfmt,
+-				pathopt ? pathopt : "you have mail"
+-			);
+-		}
+-		*mtp = statb.st_mtime;
+-	}
+-	changed = 0;
+-	popstackmark(&smark);
+ }
+ 
+ 
+ void
+ changemail(const char *val)
+ {
+-	changed++;
+ }
+--- a/src/redir.c
++++ b/src/redir.c
+@@ -32,7 +32,6 @@
+  * SUCH DAMAGE.
+  */
+ 
+-#include <sys/mman.h>
+ #include <sys/stat.h>
+ #include <sys/types.h>
+ #include <sys/param.h>	/* PIPE_BUF */

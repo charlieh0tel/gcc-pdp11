@@ -464,6 +464,14 @@ driver links 0411, or 0410 with `-Wl,-n`, in the order
   terminal for its size. `ws_col` is 0 unless set with `stty`, and the reply must not
   wait for a newline.
 - `kilo` at `-Os`, patched: text 19588 bytes, data 2626, bss 188.
+- Stage `dash` builds `dash` 0.5.13.5 with `patches/dash-2.11bsd.patch` and
+  `patches/dash-2.11bsd.h`. Text 64126 bytes, data 10296, bss 118. Stage `dash_test` runs
+  `test/dash/dash_test.sh` and an interactive session on a real machine. Removed to fit in
+  64K: job control, `ulimit`, `~user`, mail checks, `printf` floating point
+  conversions, and fractions in `times`. Arithmetic is `long`, not 64 bits. Without these
+  cuts, text is 87106 bytes. Compiler flags other than `-Os` save about 100 bytes.
+- `dash` generates its signal names with a tool run on the host. It must read native
+  signal numbers: Linux `SIGUSR1` is 10, which is `SIGBUS` here.
 - Patch level 457 headers: `dl/pl457/2.11BSD-pl457-usr-include.tar`, SHA-256
   `4fad8ade1b95494e7ac37b706d1470938faf77cd3221b29f9a9363183a8ad0ee`, from TUHS
   tape 457. All 253 `.h` files reachable through its `usr/include` match `pdp1183`
