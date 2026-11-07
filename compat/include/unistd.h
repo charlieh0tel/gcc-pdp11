@@ -48,7 +48,12 @@ char *getlogin(void);
 int getopt(int, char *const[], const char *);
 int getpagesize(void);
 char *getpass(const char *);
-pid_t getpgrp(pid_t);
+/* Native getpgrp takes a process. POSIX takes none. */
+#define getpgrp __compat_getpgrp
+pid_t getpgrp(void);
+/* Native getgroups fails for a size of 0. POSIX returns the count. */
+#define getgroups __compat_getgroups
+int getgroups(int, gid_t *);
 pid_t getpid(void);
 pid_t getppid(void);
 uid_t getuid(void);
@@ -63,7 +68,10 @@ int readlink(const char *, char *, int);
 int rmdir(const char *);
 void *sbrk(int);
 int setgid(gid_t);
+int setpgid(pid_t, pid_t);
 int setpgrp(pid_t, pid_t);
+pid_t tcgetpgrp(int);
+int tcsetpgrp(int, pid_t);
 int setuid(uid_t);
 unsigned int sleep(unsigned int);
 int symlink(const char *, const char *);

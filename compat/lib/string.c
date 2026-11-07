@@ -6,6 +6,13 @@ char *stpcpy(char *target, const char *source) {
   return target;
 }
 
+char *stpncpy(char *target, const char *source, size_t size) {
+  size_t length = strnlen(source, size);
+  memcpy(target, source, length);
+  memset(target + length, 0, size - length);
+  return target + length;
+}
+
 int strcoll(const char *left, const char *right) { return strcmp(left, right); }
 
 size_t strxfrm(char *target, const char *source, size_t size) {

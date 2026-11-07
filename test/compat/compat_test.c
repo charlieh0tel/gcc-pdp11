@@ -7,6 +7,7 @@
 #include <ctype.h>
 #include <dirent.h>
 #include <errno.h>
+#include <getopt.h>
 #include <fcntl.h>
 #include <grp.h>
 #include <inttypes.h>
@@ -28,13 +29,17 @@
 #include <sys/ioctl.h>
 #include <sys/param.h>
 #include <sys/socket.h>
+#include <sys/resource.h>
 #include <sys/stat.h>
 #include <sys/time.h>
+#include <sys/times.h>
 #include <sys/types.h>
 #include <sys/wait.h>
 #include <termios.h>
 #include <time.h>
 #include <unistd.h>
+#include <wchar.h>
+#include <wctype.h>
 
 /* The bounds tests truncate on purpose. */
 #pragma GCC diagnostic ignored "-Wformat-truncation"
@@ -333,6 +338,57 @@ static void test_allocator(void) {
   release(malloc(4));
 }
 
+static void test_posix_additions(void) {
+  char text[8];
+  const char *wide_source = "ab";
+  wchar_t wide[4];
+  mbstate_t state = {0};
+  struct rlimit limit;
+  struct tms clock_times;
+  check("EILSEQ", EILSEQ != 0);
+  check("S_ISLNK", S_ISLNK(S_IFLNK) && !S_ISLNK(S_IFREG));
+  check("S_ISFIFO", S_ISFIFO(S_IFIFO) && !S_ISFIFO(S_IFDIR));
+  check("S_ISSOCK", S_ISSOCK(S_IFSOCK) && !S_ISSOCK(S_IFREG));
+  memset(text, 'x', sizeof text);
+  check("stpncpy end", stpncpy(text, "ab", 4) == text + 2);
+  check("stpncpy pads", text[2] == '\0' && text[3] == '\0' && text[4] == 'x');
+  check("strsignal", strcmp(strsignal(SIGINT), "Interrupt") == 0);
+  check("strsignal unknown", strcmp(strsignal(99), "Unknown signal 99") == 0);
+  check("getpgrp", getpgrp() > 0);
+  check("setpgid", setpgid(0, getpgrp()) == 0);
+  gid_t groups[NGROUPS];
+  const int group_count = getgroups(0, NULL);
+  check("getgroups count", group_count >= 0);
+  check("getgroups list", getgroups(NGROUPS, groups) == group_count);
+  check("sigblock", sigblock(0L) >= 0);
+  check("sigsetmask", sigsetmask(sigblock(0L)) >= 0);
+  check("getrlimit", getrlimit(RLIMIT_CORE, &limit) == 0);
+  check("rlim_t", sizeof(rlim_t) == sizeof limit.rlim_cur);
+  check("times", times(&clock_times) == 0);
+  check("htons", htons(0x0102) == 0x0201);
+  check("ntohl", ntohl(htonl(0x01020304L)) == 0x01020304L);
+  check("wait3 none", wait3(NULL, WNOHANG, NULL) <= 0);
+  if (isatty(STDIN_FILENO)) check("tcgetpgrp", tcgetpgrp(STDIN_FILENO) > 0);
+
+  check("mbsinit", mbsinit(&state));
+  check("mbrtowc", mbrtowc(&wide[0], "\251", 1, &state) == 1 && wide[0] == 0251);
+  check("mbrtowc end", mbrtowc(&wide[0], "", 1, &state) == 0);
+  check("mbrlen", mbrlen("a", 1, &state) == 1);
+  check("wcrtomb", wcrtomb(text, L'a', &state) == 1 && text[0] == 'a');
+  check("wcrtomb range", wcrtomb(text, 300, &state) == (size_t)-1 && errno == EILSEQ);
+  check("mbsrtowcs", mbsrtowcs(wide, &wide_source, 4, &state) == 2);
+  check("mbsrtowcs done", wide_source == NULL && wide[1] == L'b' && wide[2] == 0);
+  check("wcschr", wcschr(wide, L'b') == &wide[1] && wcschr(wide, L'z') == NULL);
+  check("wcslen", wcslen(wide) == 2);
+  check("wcwidth", wcwidth(L'a') == 1 && wcwidth(1) == -1 && wcwidth(0) == 0);
+  check("iswalpha", iswalpha(L'a') && !iswalpha(L'1') && !iswalpha(300));
+  check("iswblank", iswblank(L' ') && !iswblank(L'a'));
+  check("towupper", towupper(L'a') == L'A' && towupper(300) == 300);
+  check("wctype", iswctype(L'7', wctype("digit")) && !iswctype(L'a', wctype("digit")));
+  check("wctype none", wctype("nothing") == 0 && !iswctype(L'a', 0));
+  check("getopt declared", opterr == 1);
+}
+
 static void test_high_bytes(void) {
   static volatile char high = '\251';
   char with_high[] = "x?y";
@@ -534,6 +590,7 @@ int main(void) {
   test_search();
   test_string();
   test_high_bytes();
+  test_posix_additions();
   test_allocator();
   test_math();
   test_setjmp();

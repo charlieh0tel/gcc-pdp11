@@ -9,7 +9,13 @@
 #define sigaction __native_sigaction
 #define sigvec __native_sigvec
 #define sig_t __native_sig_t
+#define sigblock __native_sigblock
+#define sigsetmask __native_sigsetmask
+#define sigpause __native_sigpause
 #include_next <signal.h>
+#undef sigblock
+#undef sigsetmask
+#undef sigpause
 #undef signal
 #undef sigaction
 #undef sigvec
@@ -46,6 +52,9 @@ int killpg(int, int);
 int raise(int);
 int sigaction(int, const struct sigaction *, struct sigaction *);
 sighandler_t signal(int, sighandler_t);
+long sigblock(long);
+long sigsetmask(long);
+int sigpause(long);
 int sigpending(sigset_t *);
 int sigprocmask(int, const sigset_t *, sigset_t *);
 int sigsuspend(const sigset_t *);

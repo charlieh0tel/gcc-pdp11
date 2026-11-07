@@ -8,7 +8,6 @@
 #define YEARS_IN_ERA 400L
 #define DAYS_TO_EPOCH 719468L
 
-extern int times(struct tms *);
 
 clock_t clock(void) {
   struct tms usage;

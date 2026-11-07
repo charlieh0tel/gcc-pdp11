@@ -70,8 +70,9 @@ readonly INCLUDE_457_SHA256="4fad8ade1b95494e7ac37b706d1470938faf77cd3221b29f9a9
 # and then satisfies __fmt_float from nofltfmt, not fltfmt. The printf entry points
 # come before vfmt so that it is pulled in the same pass.
 readonly COMPAT_MEMBERS=(math strtod difftime fltfmt vfprintf vsnprintf vfmt nofltfmt
-  alloc asprintf assert calloc ctype exit fopen getline locale memchr memcmp stdio
-  stdlib strcmp string strncmp strtoll termios time unistd wrap)
+  alloc asprintf assert bsearch calloc ctype exit fopen getline locale memchr memcmp
+  putenv stdio stdlib strcmp string strncmp strsignal strtoll termios time unistd wchar wctype
+  wrap)
 readonly COMPAT_DRIVER="${TOOLS}/bin/pdp11-2bsd-cc"
 
 readonly ALL_STAGES=(fetch binutils gcc apout image sysroot check_bfd libc hello
@@ -427,6 +428,7 @@ stage_compat_test() {
   done
   "${COMPAT_DRIVER}" -Os -o "${test_dir}/nofloat" "${source}/compat_nofloat.c"
   "${COMPAT_DRIVER}" -c -o "${test_dir}/termios_first.o" "${source}/compat_termios_first.c"
+  "${COMPAT_DRIVER}" -c -o "${test_dir}/param_first.o" "${source}/compat_param_first.c"
   "${TOOLS}/bin/${TARGET}-nm" "${test_dir}/compat-Os.0411" | grep -q ' _ecvt$' \
     || die "compat test has no floating point output"
   if "${TOOLS}/bin/${TARGET}-nm" "${test_dir}/nofloat" | grep -q ' _ecvt$'; then

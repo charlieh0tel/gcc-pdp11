@@ -411,6 +411,12 @@ driver links 0411, or 0410 with `-Wl,-n`, in the order
   - `ctype.h`: `toupper` and `tolower` change any character.
   - `signal.h`: handlers are `int (*)()`, which C23 reads as taking no arguments.
   - `sys/wait.h`: status macros take a `union wait`.
+  - `sys/stddef.h`: defines the guard of GCC's `stddef.h`, so `size_t` went missing after
+    `sys/param.h`.
+  - `sys/stat.h`: no `S_ISLNK`, `S_ISFIFO`, or `S_ISSOCK`. `sys/resource.h`: no `rlim_t`.
+    `sys/times.h`: does not include `time_t`. `errno.h`: no `EILSEQ`, which maps to `EINVAL`.
+  - No prototypes: `sigsetmask`, `sigblock`, `sigpause`, `wait3`, `getrlimit`, `times`,
+    `htonl`, `htons`, `ntohl`, `ntohs`.
   - `sys/ioctl.h`: `ECHO`, `NOFLSH`, and `TOSTOP` are `sgtty` flags with other values
     than in `termios.h`. `termios.h` keeps its values in either include order.
 - Added or replaced in `libcompat.a`:
@@ -418,6 +424,8 @@ driver links 0411, or 0410 with `-Wl,-n`, in the order
     `%td`, and `%jd`. `exit`, with `atexit`. `fopen`, `freopen`, and `fdopen`, because
     native code ignores `+` after `b`. `strcmp`, `strncmp`, `memcmp`, and `memchr`,
     because native code compares signed bytes. GCC folds constant calls as unsigned.
+    `getpgrp` takes no argument.
+    `getgroups` returns the count for a size of 0.
     `malloc`, `calloc`, `realloc`, and `free`, wrapped with names from `stdlib.h`,
     because native `free(NULL)` and `realloc(NULL, n)` corrupt the allocator, and
     `malloc(0)` returns null. Native libc members still call the native functions.
@@ -427,13 +435,16 @@ driver links 0411, or 0410 with `-Wl,-n`, in the order
     `getcwd`, `sysconf`, `stpcpy`, `strlcpy`, `strlcat`, `strnlen`, `strndup`,
     `strtok_r`, `strcoll`, `strxfrm`, `fmod`, `trunc`, `round`, `copysign`, `clock`,
     `difftime`, `mktime`, `clock_gettime`, `nanosleep`, `setlocale`, `localeconv`, and
-    function forms of the `ctype.h` and `stdio.h` macros.
+    function forms of the `ctype.h` and `stdio.h` macros. `stpncpy`, `strsignal`,
+    `setpgid`, `tcgetpgrp`, and `tcsetpgrp`. For the C locale,
+    `mbrtowc`, `mbrlen`, `mbsinit`, `mbsrtowcs`, `wcrtomb`, `wcschr`, `wcslen`, `wcwidth`,
+    `wctype`, `iswctype`, and the `isw` functions.
   - Wrappers for struct return: `dbm_fetch`, `dbm_firstkey`, `dbm_nextkey`,
     `inet_makeaddr`.
   - `termios.h` over `TIOCGETP`, `TIOCSETP`, `TIOCSETN`, `TIOCGETC`, and `TIOCSETC`.
 - Limits: `VMIN` and `VTIME` are stored, and `read` ignores them. `copysign` sees no
   negative zero, which the format lacks. Not provided: `vscanf`, `vfscanf`, `vsscanf`,
-  wide character functions, `getopt_long`, `realpath`, `basename`, `dirname`, and
+  other wide character functions, `getopt_long`, `realpath`, `basename`, `dirname`, and
   `float` math such as `sqrtf`.
 - Floating point output: a program referencing `fltused` pulls `fltfmt.o`. Others
   pull `nofltfmt.o`, which prints `?`, as native does. `COMPAT_MEMBERS` in `build.sh`

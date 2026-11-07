@@ -29,6 +29,8 @@ char *strndup(const char *, size_t);
 size_t strnlen(const char *, size_t);
 char *strpbrk(const char *, const char *);
 char *strrchr(const char *, int);
+char *stpncpy(char *, const char *, size_t);
+char *strsignal(int);
 char *strsep(char **, const char *);
 size_t strspn(const char *, const char *);
 char *strstr(const char *, const char *);

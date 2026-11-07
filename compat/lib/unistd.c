@@ -1,3 +1,5 @@
+#include <sys/ioctl.h>
+#include <sys/param.h>
 #include <limits.h>
 #include <signal.h>
 #include <stdlib.h>
@@ -14,6 +16,30 @@ char *getcwd(char *buffer, size_t size) {
   if (buffer == NULL) return strdup(path);
   if (strlen(path) >= size) return NULL;
   return strcpy(buffer, path);
+}
+
+extern pid_t native_getpgrp(pid_t) __asm__("_getpgrp");
+
+pid_t getpgrp(void) { return native_getpgrp(0); }
+
+extern int native_getgroups(int, gid_t *) __asm__("_getgroups");
+
+int getgroups(int size, gid_t *list) {
+  gid_t all[NGROUPS];
+  if (size == 0) return native_getgroups(NGROUPS, all);
+  return native_getgroups(size, list);
+}
+
+int setpgid(pid_t process, pid_t group) { return setpgrp(process, group); }
+
+pid_t tcgetpgrp(int descriptor) {
+  int group;
+  return ioctl(descriptor, TIOCGPGRP, &group) < 0 ? -1 : group;
+}
+
+int tcsetpgrp(int descriptor, pid_t group) {
+  int value = group;
+  return ioctl(descriptor, TIOCSPGRP, &value);
 }
 
 long sysconf(int name) {
