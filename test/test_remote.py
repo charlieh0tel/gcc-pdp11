@@ -1,5 +1,7 @@
 """Tests for the remote helpers that do not need a machine."""
 
+import re
+
 import pytest
 
 from guest import GuestError
@@ -8,6 +10,7 @@ from remote import (
     DONT,
     ECHO,
     IAC,
+    PROMPT,
     SUPPRESS_GO_AHEAD,
     WILL,
     WONT,
@@ -68,3 +71,11 @@ def test_last_output_line_ignores_nul_padding() -> None:
 def test_last_output_line_needs_a_line_and_a_status(output: bytes) -> None:
     with pytest.raises(GuestError):
         last_output_line(output)
+
+
+def test_prompt_matches_shell_prompt_at_end() -> None:
+    assert re.search(PROMPT, b"Welcome\r\n\r\n[pdp1153] % ")
+
+
+def test_prompt_ignores_login_banner() -> None:
+    assert not re.search(PROMPT, b"Last login: Fri\r\n2.11 BSD UNIX\r\n")

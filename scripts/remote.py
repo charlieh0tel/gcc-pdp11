@@ -35,6 +35,8 @@ TELNET_PORT = 23
 # The quotes keep the end marker out of the echoed command line.
 END_COMMAND = "; echo @@E''ND@@"
 END_MARKER = rb"@@END@@\r?\n"
+# The end of a shell prompt, such as "[pdp1183] % ", at the end of the output.
+PROMPT = rb"[%$#] $"
 DEFAULT_USER = "ch"
 # Seconds to let negotiation and terminal mode changes settle before typing.
 SETTLE_SECONDS = 3
@@ -101,7 +103,8 @@ class Telnet:
         self.expect(rb"[Pp]assword:")
         time.sleep(1)
         self._type(password)
-        time.sleep(SHELL_START_SECONDS)
+        # The shell flushes input when it starts, so wait until it prompts.
+        self.expect(PROMPT, COMMAND_TIMEOUT_SECONDS)
         self.run("true")
 
     def expect(self, pattern: bytes, timeout: float = NETWORK_TIMEOUT_SECONDS) -> bytes:
