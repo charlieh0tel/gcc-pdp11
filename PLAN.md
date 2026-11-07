@@ -385,6 +385,11 @@ rebuild it on its own. Stage `gcc` builds from scratch.
   objects are not supported. Struct-returning native functions (`inet_makeaddr`,
   `dbm_fetch`, `dbm_firstkey`, `dbm_nextkey`) get wrappers.
 - User space is not rebuilt with GCC.
+- Native libc is not rebuilt with GCC. Text of the 153 C members that compile
+  unchanged: native 38726 bytes, GCC `-Os` 40338 (+4.2%), `-O1` 44118 (+13.9%), `-O2`
+  47106 (+21.6%). Assembly members and `ns/` are not counted. 15 more members do not
+  compile: at least `gen/qsort.c` declares a function `static` after an implicit use.
+  Source: `/usr/src/lib/libc` on `pdp1183`.
 
 ## Modern C headers
 
