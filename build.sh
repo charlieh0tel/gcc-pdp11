@@ -14,7 +14,8 @@
 # They need PDP11_PASSWORD. Stage compat needs sysroot_457, and compat_test also
 # uses a real machine. Stages kilo and dash need compat, and kilo_test and dash_test
 # use a real machine. Stage torture_simh runs the torture tests on SIMH
-# instead, using the sysroot_457 files. Optional settings:
+# instead, using the sysroot_457 files. Stage dash_smoosh runs the smoosh shell
+# tests with dash on SIMH. Optional settings:
 #   PDP11_USER        account (default ch)
 #   PDP11_HOST        machine for fetching and native compiles
 #   PDP11_HOSTS       machines that run_hardware uses
@@ -57,6 +58,9 @@ readonly DASH="dash-0.5.13.5"
 readonly DASH_SHA256="40090101a2a491f13e901d3d48e90414f26634628b9bfff35ff540363c227a7d"
 readonly KILO_COMMIT="323d93b29bd89a2cb446de90c4ed4fea1764176e"
 readonly KILO_SHA256="79e62c23fdf369fa0cbbeaab9fd8ae2848dcc0156faf6efc89ea274528b39723"
+readonly SMOOSH_COMMIT="cc67dbe6a4953e51431997eac025b5e3f46c3d2d"
+readonly SMOOSH_SHA256="3c666e8b986491728095232db41920d0f2b2d04bfa935b94077357a6755a20e0"
+readonly SMOOSH_UTILS="argv fds getenv readdir"
 readonly KIT="211bsd_rpset.tgz"
 readonly KIT_SHA256="91737bebeb6c3c909b3b09b94741bf5b6d3042976902100d3a7d60511eb2f6f7"
 readonly DISK="211bsd_rp.dsk"
@@ -520,6 +524,31 @@ stage_dash_test() {
   python3 "${REPO}/scripts/dashtest.py" "${HARDWARE_HOST}" "${REMOTE_DIR}"
 }
 
+# Run the smoosh shell tests with dash on SIMH. Only the suite's tests directory is
+# unpacked, and its helper programs are built for the guest. Results go to
+# build/dash-smoosh, with counts and failures in summary.txt.
+stage_dash_smoosh() {
+  local -r suite="${SRC}/smoosh"
+  local -r bin_dir="${BUILD}/dash-smoosh-bin"
+  local -r results="${BUILD}/dash-smoosh"
+  local util
+  fetch_file "https://github.com/mgree/smoosh/archive/${SMOOSH_COMMIT}.tar.gz" \
+    "${DL}/smoosh/smoosh-${SMOOSH_COMMIT}.tar.gz" "${SMOOSH_SHA256}"
+  rm -rf "${suite:?}" "${bin_dir}" "${results}"
+  mkdir -p "${suite}" "${bin_dir}"
+  tar xzf "${DL}/smoosh/smoosh-${SMOOSH_COMMIT}.tar.gz" -C "${suite}" \
+    --strip-components=2 "smoosh-${SMOOSH_COMMIT}/tests"
+  cp "${BUILD}/dash/src/dash" "${bin_dir}/dash"
+  "${COMPAT_DRIVER}" -Os -Wall -Wextra -o "${bin_dir}/timeout" \
+    "${REPO}/test/dash/timeout.c"
+  for util in ${SMOOSH_UTILS}; do
+    "${COMPAT_DRIVER}" -Os -w -o "${bin_dir}/${util}" "${suite}/util/${util}.c"
+  done
+  make_simh_scratch "${BUILD}/dash-smoosh-simh"
+  python3 "${REPO}/scripts/smoosh.py" run "${BUILD}/dash-smoosh-simh" \
+    "${suite}/shell" "${bin_dir}" "${results}"
+}
+
 # Run GCC's execute tests through DejaGnu. The server to start is the rest of
 # the arguments, and the socket is added as its last. PDP11_TORTURE_TESTS selects
 # tests, such as "execute.exp=2000*". PDP11_TORTURE_LEVEL sets the optimization
@@ -586,11 +615,11 @@ stage_torture() {
     "${HARDWARE_HOST}" "${REMOTE_DIR}"
 }
 
-# Run the same tests on SIMH, in a scratch copy of the kit image. The driver
-# refuses a drive with no label, so the transfer disk starts with the first
-# blocks of the system disk.
-stage_torture_simh() {
-  local -r image="${BUILD}/torture-simh"
+# Make a scratch copy of the kit image in a directory, with a second disk for
+# transfers. The driver refuses a drive with no label, so the transfer disk starts
+# with the first blocks of the system disk.
+make_simh_scratch() {
+  local -r image="$1"
   command -v pdp11 >/dev/null || die "pdp11 not found: install simh"
   rm -rf "${image}"
   mkdir -p "${image}"
@@ -598,6 +627,12 @@ stage_torture_simh() {
   cp "${REPO}/scripts/simh-torture.ini" "${image}/simh.ini"
   dd if="${IMAGES}/${DISK}" of="${image}/transfer.dsk" bs=512 count=2 status=none
   truncate --reference="${IMAGES}/${DISK}" "${image}/transfer.dsk"
+}
+
+# Run the same tests on SIMH, in a scratch copy of the kit image.
+stage_torture_simh() {
+  local -r image="${BUILD}/torture-simh"
+  make_simh_scratch "${image}"
   run_torture torture-simh python3 "${REPO}/scripts/simhserver.py" serve \
     "${image}"
 }

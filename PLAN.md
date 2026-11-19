@@ -480,6 +480,54 @@ driver links 0411, or 0410 with `-Wl,-n`, in the order
   builtin (`-DNO_PRINTF_BUILTIN`; `echo` stays), `ulimit`, `~user`, mail checks, and
   fractions in `times`. Arithmetic is `long`, not 64 bits. Without these cuts, text is
   87106 bytes. Compiler flags other than `-Os` save about 100 bytes.
+- Stage `dash_smoosh` runs the smoosh shell tests (`tests/shell`, 186 tests) with
+  `dash` on SIMH, with `scripts/smoosh.py`. Suite: github.com/mgree/smoosh commit
+  `cc67dbe6a4953e51431997eac025b5e3f46c3d2d`, tarball SHA-256
+  `3c666e8b986491728095232db41920d0f2b2d04bfa935b94077357a6755a20e0`. Only its
+  `tests` directory is unpacked, into `src/smoosh`; its `util/*.c` helpers are built
+  for the guest. Each test runs as in the suite's `shell_tests.sh`: empty directory,
+  `TEST_SHELL` and `TEST_UTIL` exported, stdin `/dev/null`, under
+  `test/dash/timeout.c` (30 s, own process group, no controlling terminal). A test
+  passes if its status matches `.ec` (default 0) and stdout and stderr match `.out`
+  and `.err` where present. Files go both ways in tars on the transfer disk.
+  Results: `build/dash-smoosh/summary.txt`, each test's `.out`, `.err`, `.ec`, and a
+  `.diff` per failure. One run takes under a minute.
+- `dash_smoosh` result: 138 of 186 pass. No failure is a `dash` or compat bug. Of the
+  48 failures:
+  - Upstream `dash` behavior (same on host `dash` 0.5.12, or a feature `dash` lacks), 30:
+    status 2, not 1, for errors in special builtins and expansions
+    (`builtin.command.nospecial`, `builtin.dot.nonexistent`, `builtin.exec.badredir`,
+    `builtin.readonly.assign.noninteractive`, `builtin.special.redir.error`,
+    `builtin.unset`, `semantics.error.noninteractive`,
+    `semantics.noninteractive.expansion.exit`, `semantics.redir.close`); no `source`
+    (`builtin.source.nonexistent`, `.earlyexit`, `.setvar`); no `set -o
+    nonlexicalctrl` or `set -h` (`builtin.break.nonlexical`,
+    `builtin.continue.nonlexical`, `semantics.-h.nonposix`); no `history`
+    (`builtin.history.nonposix`); traps and subshells (`builtin.trap.chained`,
+    `.exitcode`, `.subshell.false.exit`, `.subshell.loud`, `.subshell.loud2`,
+    `.subshell.true.ec1`, `.supershell`, `semantics.return.trap`,
+    `semantics.subshell.break`); `builtin.dot.break`; `builtin.jobs` (no command
+    text in non-interactive `jobs`); `builtin.times.ioerror` (status 1);
+    `semantics.interactive.expansion.exit`; `semantics.var.dashu` (no error for
+    unset names in arithmetic).
+  - Build cuts, 4: `printf` builtin removed and `/usr/bin/printf` has no `%b`
+    (`semantics.ifs.combine.ws`, `semantics.var.star.format`); `--disable-fnmatch`, so
+    no `[.x.]` or `[=x=]` (`semantics.pattern.hyphen`, `semantics.pattern.rightbracket`).
+  - 2.11BSD environment, 13: no `head -n` (`benchmark.fact5`, `benchmark.while`; their
+    `times` parsing also expects fractions); no `date +%s` (`builtin.kill.jobs`,
+    `sh.monitor.bg`, `sh.monitor.fg`); no `/dev/full` (`builtin.echo.exitcode`,
+    `builtin.exitcode`); no `mkfifo` (`builtin.exec.modernish.mkfifo.loop`); tests run
+    as root, so unreadable files are read (`builtin.dot.path`, `builtin.dot.unreadable`,
+    `sh.file.weirdness`) and `PS1` is `# ` (`sh.ps1.override`); `dash` runs a script
+    with no `#!` with `/bin/sh`, the Bourne shell, which has no `echo` builtin
+    (`semantics.simple.link`).
+  - Harness, 1: tests have no controlling terminal, so `dash -i` adds `can't access
+    tty; job control turned off` to stderr (`sh.interactive.ps1`; also
+    `sh.ps1.override`).
+  - Stderr files match smoosh's messages, not `dash`'s `script: line:` prefix, so
+    most tests with `.err` fail on stderr as well.
+- After a run, `umount /usr` reports the device busy. The image is a scratch copy, and
+  the results tar is checked by BSD `sum`.
 - `dash` generates its signal names with a tool run on the host. It must read native
   signal numbers: Linux `SIGUSR1` is 10, which is `SIGBUS` here.
 - Patch level 457 headers: `dl/pl457/2.11BSD-pl457-usr-include.tar`, SHA-256
