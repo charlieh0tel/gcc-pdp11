@@ -411,6 +411,22 @@ EOF
     objects+=("${compat_dir}/${member}.o")
   done
   "${TOOLS}/bin/${TARGET}-ar" rcs "${compat_dir}/libcompat.a" "${objects[@]}"
+  # The same setup as the default for pdp11-aout-gcc, unless -nostdinc is given,
+  # so that programs get compat setjmp and longjmp. With -nostdinc, the headers,
+  # startup file, and libraries are left to the command line, as before.
+  cat > "$(dirname "$("${cc}" -print-libgcc-file-name)")/specs" << EOF
+*cpp:
++ %{!nostdinc:-nostdinc -isystem ${REPO}/compat/include -isystem ${gcc_include} -idirafter ${SYSROOT_457}/usr/include}
+
+*startfile:
+%{nostdinc:%{!shared:%{pg:gcrt0%O%s}%{!pg:%{p:mcrt0%O%s}%{!p:crt0%O%s}}}} %{!nostdinc:${SYSROOT_457}/lib/crt0.o}
+
+*link:
++ %{!nostdinc:-z -L${compat_dir} -L${SYSROOT_457}/cross}
+
+*link_gcc_c_sequence:
+%{nostdinc:%G %{!nolibc:%L %G}} %{!nostdinc:-lcompat -lc -lgcc -lc -lcompat}
+EOF
 }
 
 # Build the compat test at each optimization level as 0410 and 0411, check which
@@ -517,7 +533,11 @@ run_torture() {
   local -r lib="${BUILD}/torture-lib"
   local -r socket="${BUILD}/torture.socket"
   local -r tests="${PDP11_TORTURE_TESTS:-execute.exp}"
-  local board_cflags="-isystem ${SYSROOT}/usr/include" board_ldflags="${lib}/main_stub.o"
+  # -nostdinc turns off the compat default in the installed specs, which xgcc
+  # also reads.
+  local board_cflags="-nostdinc -isystem ${BUILD}/gcc/gcc/include"
+  local board_ldflags="${lib}/main_stub.o"
+  board_cflags+=" -isystem ${BUILD}/gcc/gcc/include-fixed -isystem ${SYSROOT}/usr/include"
   local server_pid status=0
   if [[ -n "${PDP11_TORTURE_COMPAT:-}" ]]; then
     board_cflags="-specs=${BUILD}/compat/2bsd.specs -nostdinc"

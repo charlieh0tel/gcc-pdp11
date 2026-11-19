@@ -349,9 +349,9 @@ rebuild it on its own. Stage `gcc` builds from scratch.
   - At compile time: `scalar_storage_order` and alignment above 2, as without compat,
     plus `stkalign` (alignment above 2) and `pr117432` (one-argument `va_start`, which
     needs C23; the board sets `-std=gnu17`).
-- An installed `pdp11-aout-gcc` searches the native headers before its own. Native
-  `USHRT_MAX` is `65535`, which is `long` with 16-bit `int`, so `USHRT_MAX + 1U` is
-  65536 and `doloop-2` fails. With `xgcc`, as in both stages, it passes.
+- With `-nostdinc` and the native headers ahead of GCC's, native `USHRT_MAX` is
+  `65535`, which is `long` with 16-bit `int`, so `USHRT_MAX + 1U` is 65536 and
+  `doloop-2` fails. The torture stages put GCC's headers first, and it passes.
 - Failures at run time, all levels:
   - Native `printf` returns 0: `fprintf-1`, `fprintf-chk-1`, `printf-1`,
     `printf-chk-1`, `vfprintf-1`, `vfprintf-chk-1`, `vprintf-1`, `vprintf-chk-1`,
@@ -401,6 +401,12 @@ rebuild it on its own. Stage `gcc` builds from scratch.
 `tools/bin/pdp11-2bsd-cc`. C23 is the default, and all headers are prototyped. The
 driver links 0411, or 0410 with `-Wl,-n`, in the order
 `crt0.o objects -lcompat -lc -lgcc -lc -lcompat`. Not picolibc.
+
+- Stage `compat` also writes `tools/lib/gcc/pdp11-aout/16.2.0/specs`, which gives a
+  plain `pdp11-aout-gcc` the same headers, startup file, and libraries, so no program
+  gets native `setjmp` and `longjmp` by accident. With `-nostdinc`, the command line
+  sets all of these, as stages `hello`, `abi`, and `torture` without
+  `PDP11_TORTURE_COMPAT` do. `xgcc` in the build tree reads the same file.
 
 - Search order: `compat/include`, GCC's headers, then the patch level 457 headers.
   GCC's `stddef.h`, `stdarg.h`, `stdbool.h`, and `float.h` are used as they are.
