@@ -12,10 +12,10 @@
 #   sysroot_457 hello_457 run_hardware abi_native abi_link abi_hardware
 #   abi_guest torture
 # They need PDP11_PASSWORD. Stage compat needs sysroot_457, and compat_test also
-# uses a real machine. Stages kilo and dash need compat, and kilo_test and dash_test
-# use a real machine. Stage torture_simh runs the torture tests on SIMH
-# instead, using the sysroot_457 files. Stage dash_smoosh runs the smoosh shell
-# tests with dash on SIMH. Optional settings:
+# uses a real machine. Stages kilo, dash, and overlay_test need compat, and
+# kilo_test, dash_test, and overlay_test use a real machine. Stage torture_simh
+# runs the torture tests on SIMH instead, using the sysroot_457 files. Stage
+# dash_smoosh runs the smoosh shell tests with dash on SIMH. Optional settings:
 #   PDP11_USER        account (default ch)
 #   PDP11_HOST        machine for fetching and native compiles
 #   PDP11_HOSTS       machines that run_hardware uses
@@ -68,6 +68,7 @@ readonly DISK_SHA256="570ef17586bc1ee6ac72a752db9eea4f8aa944a59d4b03869c3bf71178
 readonly CRT0_457_SHA256="adc38ddc43a2b923aa7bc95debb5d499f94b5353a2ef358df567baa4437276aa"
 readonly LIBC_457_SHA256="cb09eb8a24c96dc43de6e5506cacb56635d6f59fc95cf5d24140e57d954705c6"
 readonly LIBM_457_SHA256="7a074b2a8702adf0f4f055a614134ceae2c5881ddf5def2d130358141ecd7e4f"
+readonly LD_457_SHA256="dcb80ac3fb3c685ee694127582ded989ccd1a7b47ec3c098786fb33504fe8f64"
 readonly INCLUDE_457_TAR="2.11BSD-pl457-usr-include.tar"
 readonly INCLUDE_457_SHA256="4fad8ade1b95494e7ac37b706d1470938faf77cd3221b29f9a9363183a8ad0ee"
 
@@ -84,6 +85,8 @@ readonly COMPAT_MEMBERS=(math strtod difftime fltfmt vfprintf vsnprintf vfmt nof
 # need csv frames to restore the caller's overlay.
 readonly COMPAT_CSV_MEMBERS=(bsearch)
 readonly COMPAT_DRIVER="${TOOLS}/bin/pdp11-2bsd-cc"
+# Links overlay programs (scripts/ovld.py) with COMPAT_DRIVER and the native ld.
+readonly OVERLAY_DRIVER="${TOOLS}/bin/pdp11-2bsd-ovld"
 
 readonly ALL_STAGES=(fetch binutils gcc apout image sysroot check_bfd libc hello
   run_apout run_guest)
@@ -277,6 +280,9 @@ stage_sysroot_457() {
   hash_matches "${SYSROOT_457}/lib/libc.a" "${LIBC_457_SHA256}" \
     || die "${HARDWARE_HOST}: libc.a is not the expected patch level 457 file"
   remote get "${HARDWARE_HOST}" /usr/lib "${SYSROOT_457}/usr/lib" libm.a
+  remote get "${HARDWARE_HOST}" /bin "${SYSROOT_457}/bin" ld
+  hash_matches "${SYSROOT_457}/bin/ld" "${LD_457_SHA256}" \
+    || die "${HARDWARE_HOST}: ld is not the expected patch level 457 file"
   hash_matches "${SYSROOT_457}/usr/lib/libm.a" "${LIBM_457_SHA256}" \
     || die "${HARDWARE_HOST}: libm.a is not the expected patch level 457 file"
   cp "${SYSROOT_457}/lib/libc.a" "${SYSROOT_457}/usr/lib/libm.a" \
@@ -413,7 +419,12 @@ EOF
 exec "${cc}" -specs="${specs}" -nostdinc -isystem "${REPO}/compat/include" \
   -isystem "${gcc_include}" -idirafter "${SYSROOT_457}/usr/include" "\$@"
 EOF
-  chmod +x "${COMPAT_DRIVER}"
+  cat > "${OVERLAY_DRIVER}" << EOF
+#!/bin/sh
+exec python3 -I "${REPO}/scripts/ovld.py" --cc "${COMPAT_DRIVER}" \
+  --apout "${SRC}/apout/apout" --ld "${SYSROOT_457}/bin/ld" "\$@"
+EOF
+  chmod +x "${COMPAT_DRIVER}" "${OVERLAY_DRIVER}"
   for member in "${COMPAT_MEMBERS[@]}"; do
     member_flags=()
     if [[ " ${COMPAT_CSV_MEMBERS[*]} " == *" ${member} "* ]]; then
@@ -502,7 +513,9 @@ stage_kilo_test() {
 stage_dash() {
   local -r dash_dir="${BUILD}/dash"
   local -r host_dir="${BUILD}/dash-host"
-  local -r common_flags="-Os -w -DNO_PRINTF_BUILTIN"
+  # dash with the printf builtin has more than 64K of text, so it is linked
+  # with overlays.
+  local -r common_flags="-Os -w -mcsv"
   local -r small_flags="-include ${REPO}/patches/dash-2.11bsd.h -DHAVE_STRTOIMAX -DHAVE_STRTOUMAX"
   fetch_file "http://gondor.apana.org.au/~herbert/dash/files/${DASH}.tar.gz" \
     "${DL}/dash/${DASH}.tar.gz" "${DASH_SHA256}"

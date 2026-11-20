@@ -389,6 +389,47 @@ rebuild it on its own. Stage `gcc` builds from scratch.
   which is why tests run under `/bin/sh`. Which resource it exhausts is not
   established.
 
+## Overlays
+
+2.11BSD overlay programs (a.out 0431) have a base and up to 15 overlays of text,
+each overlay mapped in turn into one window. Data, bss, and the stack still share
+one 64K space.
+
+- Layout: the base and the window each start on an 8K boundary, so the base rounded
+  up to 8K plus the largest overlay rounded up to 8K must be at most 64K.
+- Runtime, from native libc `csv.o`: the native `ld` puts a stub in the base for
+  each global function of an overlay (`mov $function+4,r1; jsr r5,ovhndlrN`, 8 bytes).
+  `ovhndlrN` maps overlay N with `emt 0` if needed and builds the `csv` frame,
+  saving the caller's `__ovno`, then enters 4 bytes into the function. `cret`
+  maps the caller's overlay again if its return address is above `_etext`.
+- So every GCC function in an overlay program is compiled with `-mcsv`, including
+  base functions, which may be called from one overlay and call another. Library
+  members that never call a function pointer (libgcc, native libc, most of compat)
+  need not be.
+- A static function in an overlay must not be called through a pointer from outside
+  its overlay: the pointer holds its address in the overlay, not a stub. A signal
+  handler counts. Native `cc` has the same limit.
+- `scripts/ovld.py` links an overlay program. Stage `compat` writes the driver
+  `tools/bin/pdp11-2bsd-ovld`, which takes a `pdp11-2bsd-cc` link command, so it can
+  be a Makefile's `CCLD`. It links once with GNU `ld` to learn which library members
+  the program needs, puts them and `crt0.o` in the base, splits the objects into the
+  base and overlays, and links everything as plain objects with the native `ld` under
+  apout. Automatic layout: the smallest window that works; as many small objects as fit
+  go in the base, and the rest are packed largest first. `--overlay FILE,FILE` and
+  `--base FILE` choose by hand, and `--verbose` prints the layout. An object file is
+  the smallest unit.
+- Native `ld`: `/bin/ld` from `pdp1183`, SHA-256
+  `dcb80ac3fb3c685ee694127582ded989ccd1a7b47ec3c098786fb33504fe8f64`, fetched by stage
+  `sysroot_457` into `sysroot-457/bin`. Under apout it needs `getdtablesize` to fit
+  in 16 bits, so `ovld.py` lowers the open file limit to 64. Archives are avoided:
+  native `ar` and `ld` do not read GNU `ar` long names, and plain objects give the
+  native `ld` the same members GNU `ld` chose.
+- Stage `overlay_test` builds `test/overlay` with `overlay_a.c` and `overlay_b.c` in
+  their own overlays, and checks a `longjmp` into the other overlay, `bsearch`
+  calling into the other overlay, and calls through pointers to overlay functions.
+  Passes under apout and on `pdp1183` and `pdp1153`. With the compat `setjmp` and
+  `bsearch` from before overlay support, it hangs under apout.
+
 ## Scope decisions
 
 - Goal: port modern C programs to 2.11BSD. `int` stays 16 bits.
