@@ -1,0 +1,26 @@
+diff -ru a/defines.h b/defines.h
+--- a/defines.h	2026-10-22 14:38:44.000000000 -0700
++++ b/defines.h	2026-11-20 13:50:38.741336025 -0800
+@@ -140,7 +140,7 @@
+ #define CC_CBIT 01
+ 
+ #define PDP_MEM_SIZE	65536	/* Size of inst-space and data-space */
+-#define MAX_ARGS	200	/* Max cmd-line args per process */
++#define MAX_ARGS	1024	/* Max cmd-line args per process */
+ 
+ 
+ /* Global variables. */
+diff -ru a/main.c b/main.c
+--- a/main.c	2026-10-22 14:38:44.000000000 -0700
++++ b/main.c	2026-11-20 13:50:38.741381905 -0800
+@@ -97,6 +97,10 @@
+     /* Prepare arg list for emulated environment */
+     argc--;
+     argv++;
++    if (argc >= MAX_ARGS) {
++        fprintf(stderr, "Apout - too many arguments\n");
++        exit(EXIT_FAILURE);
++    }
+     Argc = argc;
+     Envp[0] = NULL;
+     for (i = 0; i < argc; i++)

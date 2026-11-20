@@ -425,6 +425,9 @@ one 64K space.
   in 16 bits, so `ovld.py` lowers the open file limit to 64. Archives are avoided:
   native `ar` and `ld` do not read GNU `ar` long names, and plain objects give the
   native `ld` the same members GNU `ld` chose.
+- apout is patched (`patches/apout-max-args.patch`) to take up to 1024 arguments, for
+  native `ld` commands that name hundreds of objects. Unpatched, it keeps 200 and writes
+  past its table.
 - Stage `overlay_test` builds `test/overlay` with `overlay_a.c` and `overlay_b.c` in
   their own overlays, and checks a `longjmp` into the other overlay, `bsearch`
   calling into the other overlay, and calls through pointers to overlay functions.
