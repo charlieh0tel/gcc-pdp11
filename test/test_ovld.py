@@ -9,15 +9,18 @@ from ovld import (
     MAX_OVERLAYS,
     N_EXT,
     N_TEXT,
+    NATIVE_ARGUMENT_LIMIT,
     OBJECT_MAGIC,
     OVERLAY_MAGIC,
     SPLIT_MAGIC,
     STUB_BYTES,
     Layout,
+    Linker,
     ObjectFile,
     OverlayError,
     archive_members,
     check_executable,
+    check_gnu_output,
     fits,
     map_members,
     pack,
@@ -40,13 +43,13 @@ def symbol(string_offset: int, kind: int) -> bytes:
     )
 
 
-def object_file(flag: int = 0) -> bytes:
+def object_file(flag: int = 0, defined: str = "_f", needed: str = "_g") -> bytes:
     """An object with 4 bytes of text, a global function, and an undefined name."""
     text = words(0o240, 0o207)
     relocations = b"" if flag else words(0, 0)
-    names = b"_f\0_g\0"
+    names = f"{defined}\0{needed}\0".encode()
     strings = (4 + len(names)).to_bytes(4, "little") + names
-    symbols = symbol(4, N_EXT | N_TEXT) + symbol(7, N_EXT | N_UNDF)
+    symbols = symbol(4, N_EXT | N_TEXT) + symbol(5 + len(defined), N_EXT | N_UNDF)
     header = words(OBJECT_MAGIC, len(text), 0, 0, len(symbols), 0, 0, flag)
     return header + text + relocations + symbols + strings
 
@@ -58,6 +61,22 @@ def item(name: str, text: int, globals_count: int = 0) -> ObjectFile:
 def test_object_global_text_symbols() -> None:
     parsed = parse_object("t.o", object_file())
     assert (parsed.text, parsed.globals) == (4, ["_f"])
+
+
+def test_native_refuses_too_many_arguments(tmp_path: Path) -> None:
+    with pytest.raises(OverlayError):
+        Linker(tmp_path).native(tmp_path / "apout", ["x"] * (NATIVE_ARGUMENT_LIMIT + 1))
+
+
+def test_check_gnu_output() -> None:
+    check_gnu_output("", map_written=True)
+    for stderr, written in [
+        ("collect2: fatal error: ld terminated with signal 11", True),
+        ("", False),
+        ("x.o: undefined reference to `f'", True),
+    ]:
+        with pytest.raises(OverlayError):
+            check_gnu_output(stderr, written)
 
 
 def test_object_without_relocations() -> None:

@@ -64,12 +64,16 @@ ARCHIVE_SIZE = slice(48, 58)
 GNU_NAME_TABLES = (b"//", b"ARFILENAMES/")
 # The native ld sizes its tables by getdtablesize, which must fit in 16 bits.
 NATIVE_FILE_LIMIT = 64
+# The most arguments the patched apout takes, counting the program.
+NATIVE_ARGUMENT_LIMIT = 1024
 LINK_TIMEOUT_SECONDS = 600
 # Lines in the GNU ld map naming an included member, as ARCHIVE(MEMBER), maybe
 # followed by the file that needed it.
 MAP_MEMBER = re.compile(r"^(\S+\.a)\(([^)]+)\)(?:\s|$)")
 MAP_MEMBERS_START = "Archive member included"
 MAP_MEMBERS_END = "Discarded input sections"
+# What collect2 prints when GNU ld dies, maybe after writing part of the map.
+GNU_LD_CRASH = "terminated with signal"
 
 
 class OverlayError(Exception):
@@ -256,15 +260,10 @@ class Linker:
         self.objects[key] = parse_object(key, data)
         return self.objects[key]
 
-    def run(self, apout: Path, ld: Path, layout: Layout, startup: str) -> bytes:
-        """Run the native ld on a layout and return the executable."""
-        names = [self.native_names[item.name] for item in layout.base]
-        command = [str(ld), "-i", "-X", "-o", "a.out", self.native_names[startup]]
-        command += [name for name in names if name != self.native_names[startup]]
-        for overlay in layout.overlays:
-            command += ["-Z"] + [self.native_names[item.name] for item in overlay]
-        if layout.overlays:
-            command.append("-Y")
+    def native(self, apout: Path, command: Sequence[str]) -> None:
+        """Run a native command under apout in the scratch directory."""
+        if len(command) > NATIVE_ARGUMENT_LIMIT:
+            raise OverlayError(f"{len(command)} arguments are too many for apout")
         result = subprocess.run(
             [str(apout), *command],
             cwd=self.root / "tmp",
@@ -276,8 +275,30 @@ class Linker:
             check=False,
         )
         if result.returncode != 0:
-            raise OverlayError(f"native ld failed:\n{result.stdout}{result.stderr}")
+            raise OverlayError(
+                f"native {command[0]} failed ({result.returncode}):\n"
+                f"{result.stdout}{result.stderr}"
+            )
+
+    def run(self, apout: Path, ld: Path, layout: Layout, startup: str) -> bytes:
+        """Run the native ld on a layout and return the executable."""
+        names = [self.native_names[item.name] for item in layout.base]
+        command = [str(ld), "-i", "-X", "-o", "a.out", self.native_names[startup]]
+        command += [name for name in names if name != self.native_names[startup]]
+        for overlay in layout.overlays:
+            command += ["-Z"] + [self.native_names[item.name] for item in overlay]
+        if layout.overlays:
+            command.append("-Y")
+        self.native(apout, command)
         return (self.root / "tmp" / "a.out").read_bytes()
+
+
+def check_gnu_output(stderr: str, map_written: bool) -> None:
+    """Fail unless GNU ld wrote a whole map and found every symbol."""
+    if not map_written or GNU_LD_CRASH in stderr:
+        raise OverlayError(f"GNU ld failed:\n{stderr}")
+    if "undefined reference" in stderr:
+        raise OverlayError(stderr)
 
 
 def gnu_members(
@@ -288,8 +309,7 @@ def gnu_members(
     command = [cc, "-o", str(scratch / "gnu.out"), *map(str, objects)]
     command += [*link_args, f"-Wl,-Map={link_map}", "-Wl,--noinhibit-exec", "-v"]
     result = subprocess.run(command, capture_output=True, text=True, check=False)
-    if not link_map.exists():
-        raise OverlayError(f"GNU ld failed:\n{result.stderr}")
+    check_gnu_output(result.stderr, link_map.exists())
     # The startup file is the first object the driver passes to collect2.
     startup = next(
         (
@@ -303,8 +323,6 @@ def gnu_members(
     )
     if startup is None:
         raise OverlayError(f"no crt0.o in the link command:\n{result.stderr}")
-    if "undefined reference" in result.stderr:
-        raise OverlayError(result.stderr)
     return startup, map_members(link_map.read_text())
 
 
