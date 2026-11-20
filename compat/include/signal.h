@@ -57,6 +57,7 @@ long sigsetmask(long);
 int sigpause(long);
 int sigpending(sigset_t *);
 int sigprocmask(int, const sigset_t *, sigset_t *);
+int siginterrupt(int, int);
 int sigsuspend(const sigset_t *);
 int sigvec(int, struct sigvec *, struct sigvec *);
 

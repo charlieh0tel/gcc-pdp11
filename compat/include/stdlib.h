@@ -61,7 +61,9 @@ void free(void *);
 char *getenv(const char *);
 int putenv(char *);
 int setenv(const char *, const char *, int);
-void unsetenv(const char *);
+/* Native unsetenv returns nothing. POSIX returns 0 or -1. */
+#define unsetenv __compat_unsetenv
+int unsetenv(const char *);
 int system(const char *);
 void qsort(void *, size_t, size_t, int (*)(const void *, const void *));
 void *bsearch(const void *, const void *, size_t, size_t,

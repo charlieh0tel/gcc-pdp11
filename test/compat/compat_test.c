@@ -30,6 +30,7 @@
 #include <sys/param.h>
 #include <sys/socket.h>
 #include <sys/resource.h>
+#include <sys/select.h>
 #include <sys/stat.h>
 #include <sys/time.h>
 #include <sys/times.h>
@@ -259,6 +260,9 @@ static void test_stdlib(void) {
   static char assignment[] = "COMPAT_VALUE=7";
   check("putenv", putenv(assignment) == 0);
   check("getenv", strcmp(getenv("COMPAT_VALUE"), "7") == 0);
+  check("unsetenv", unsetenv("COMPAT_VALUE") == 0 && getenv("COMPAT_VALUE") == NULL);
+  errno = 0;
+  check("unsetenv name", unsetenv("A=B") == -1 && errno == EINVAL);
 }
 
 static int compare_ints(const void *left, const void *right) {
@@ -368,6 +372,18 @@ static void test_posix_additions(void) {
   check("htons", htons(0x0102) == 0x0201);
   check("ntohl", ntohl(htonl(0x01020304L)) == 0x01020304L);
   check("wait3 none", wait3(NULL, WNOHANG, NULL) <= 0);
+  check("WIFCONTINUED", !WIFCONTINUED(0177 | SIGCONT << 8));
+  check("_POSIX_VERSION", _POSIX_VERSION == 198808L);
+  check("getdtablesize", getdtablesize() > STDERR_FILENO);
+  check("siginterrupt", siginterrupt(SIGINT, 0) == 0);
+  socklen_t address_size = sizeof(struct sockaddr_in);
+  check("socklen_t", address_size == sizeof(struct sockaddr_in));
+  struct timespec no_wait = {0, 0};
+  fd_set none;
+  FD_ZERO(&none);
+  sigset_t mask = 0;
+  check("pselect", pselect(0, &none, NULL, NULL, &no_wait, &mask) == 0);
+  tzset();
   if (isatty(STDIN_FILENO)) check("tcgetpgrp", tcgetpgrp(STDIN_FILENO) > 0);
 
   check("mbsinit", mbsinit(&state));

@@ -42,5 +42,6 @@ time_t mktime(struct tm *);
 int nanosleep(const struct timespec *, struct timespec *);
 size_t strftime(char *, size_t, const char *, const struct tm *);
 time_t time(time_t *);
+void tzset(void);
 
 #endif

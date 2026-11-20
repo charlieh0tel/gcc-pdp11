@@ -478,7 +478,13 @@ driver links 0411, or 0410 with `-Wl,-n`, in the order
   - `sys/stat.h`: no `S_ISLNK`, `S_ISFIFO`, or `S_ISSOCK`. `sys/resource.h`: no `rlim_t`.
     `sys/times.h`: does not include `time_t`. `errno.h`: no `EILSEQ`, which maps to `EINVAL`.
   - No prototypes: `sigsetmask`, `sigblock`, `sigpause`, `wait3`, `getrlimit`, `times`,
-    `htonl`, `htons`, `ntohl`, `ntohs`.
+    `htonl`, `htons`, `ntohl`, `ntohs`, `pselect`, `getdtablesize`, `tzset`,
+    `siginterrupt`. The `pselect` mask has the native `sigset_t` type,
+    `unsigned long`, because native `sys/types.h` includes `sys/select.h` before
+    `signal.h` defines `sigset_t`.
+  - No `socklen_t` (now `int`, which the native socket calls take), no
+    `WIFCONTINUED` (always 0: the kernel never reports a continued child), and no
+    `_POSIX_VERSION` (now `198808L` in `unistd.h`).
   - `sys/ioctl.h`: `ECHO`, `NOFLSH`, and `TOSTOP` are `sgtty` flags with other values
     than in `termios.h`. `termios.h` keeps its values in either include order.
 - Added or replaced in `libcompat.a`:
@@ -489,7 +495,7 @@ driver links 0411, or 0410 with `-Wl,-n`, in the order
     `setjmp` and `longjmp`, because native `longjmp` restores `r2` to `r4` by walking `csv`
     frames, and GCC code faults or gets wrong values. `longjmp` also maps the overlay
     that called `setjmp`, from `__ovno` saved in word 8 of the `jmp_buf`. `getpgrp`
-    takes no argument.
+    takes no argument. `unsetenv` returns 0, or -1 with `EINVAL` for a bad name.
     `getgroups` returns the count for a size of 0.
     `malloc`, `calloc`, `realloc`, and `free`, wrapped with names from `stdlib.h`,
     because native `free(NULL)` and `realloc(NULL, n)` corrupt the allocator, and

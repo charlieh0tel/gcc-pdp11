@@ -4,6 +4,8 @@
 #include <sys/types.h>
 #include_next <sys/socket.h>
 
+typedef int socklen_t;
+
 int accept(int, struct sockaddr *, int *);
 int bind(int, const struct sockaddr *, int);
 int connect(int, const struct sockaddr *, int);

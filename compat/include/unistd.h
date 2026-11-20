@@ -4,6 +4,7 @@
 #include <stddef.h>
 #include <sys/types.h>
 
+#define _POSIX_VERSION 198808L
 #define STDIN_FILENO 0
 #define STDOUT_FILENO 1
 #define STDERR_FILENO 2
@@ -45,6 +46,7 @@ uid_t geteuid(void);
 gid_t getgid(void);
 int gethostname(char *, int);
 char *getlogin(void);
+int getdtablesize(void);
 int getopt(int, char *const[], const char *);
 int getpagesize(void);
 char *getpass(const char *);
