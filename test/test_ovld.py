@@ -22,6 +22,7 @@ from ovld import (
     check_executable,
     check_gnu_output,
     fits,
+    in_directories,
     map_members,
     pack,
     parse_object,
@@ -77,6 +78,12 @@ def test_check_gnu_output() -> None:
     ]:
         with pytest.raises(OverlayError):
             check_gnu_output(stderr, written)
+
+
+def test_in_directories(tmp_path: Path) -> None:
+    (tmp_path / "lib").mkdir()
+    assert in_directories(str(tmp_path / "lib" / "libc.a"), [tmp_path / "lib"])
+    assert not in_directories(str(tmp_path / "libc.a"), [tmp_path / "lib"])
 
 
 def test_object_without_relocations() -> None:

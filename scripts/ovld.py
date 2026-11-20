@@ -9,11 +9,13 @@ ovld.py --cc CC --apout APOUT --ld LD [OPTION...] CC_LINK_ARGUMENT...
     object, and every member, must have been compiled with -mcsv, except members
     that never call a function pointer (libgcc, libc, and most of compat).
 
-    The members and the startup file go in the base. The objects are split into
-    the base and up to MAX_OVERLAYS overlays: as many small objects as fit go in
-    the base, and the rest are packed largest first into overlays. --overlay
-    FILE,FILE... (repeatable) names an overlay's objects instead, and --base FILE
-    keeps an object in the base. --verbose prints the layout. Then LD, the native ld, links them all as plain
+    The startup file and the members of archives in a --system-library DIR
+    (repeatable) go in the base. The objects and the members of other archives
+    are split into the base and up to MAX_OVERLAYS overlays: as many small ones
+    as fit go in the base, and the rest are packed largest first into overlays.
+    --overlay FILE,FILE... (repeatable) names an overlay's objects instead, and
+    --base FILE keeps an object in the base; a member is named ARCHIVE(MEMBER).
+    --verbose prints the layout. Then LD, the native ld, links them all as plain
     objects under APOUT, with no archives.
 
     The base and the overlay window each start on an 8K boundary of the 64K text
@@ -326,6 +328,11 @@ def gnu_members(
     return startup, map_members(link_map.read_text())
 
 
+def in_directories(path: str, directories: Sequence[Path]) -> bool:
+    """Whether a file is directly in one of the directories."""
+    return Path(path).resolve().parent in {item.resolve() for item in directories}
+
+
 def parse_groups(groups: Sequence[str]) -> list[list[str]]:
     return [group.split(",") for group in groups]
 
@@ -334,9 +341,6 @@ def link(arguments: argparse.Namespace) -> Layout:
     objects = [Path(name) for name in arguments.objects]
     keys = [str(path) for path in objects]
     explicit = parse_groups(arguments.overlay)
-    unknown = {name for group in explicit for name in group} | set(arguments.base)
-    if missing := unknown - set(keys):
-        raise OverlayError(f"not among the objects: {' '.join(sorted(missing))}")
     with tempfile.TemporaryDirectory() as scratch_name:
         scratch = Path(scratch_name)
         startup, members = gnu_members(
@@ -348,11 +352,17 @@ def link(arguments: argparse.Namespace) -> Layout:
         for archive, member in members:
             if archive not in archives:
                 archives[archive] = archive_members(Path(archive).read_bytes())
-            fixed.append(
-                linker.add(f"{archive}({member})", archives[archive][member][0])
-            )
-        for path, key in zip(objects, keys):
-            linker.add(key, path.read_bytes())
+            key = f"{archive}({member})"
+            item = linker.add(key, archives[archive][member][0])
+            if in_directories(archive, arguments.system_library):
+                fixed.append(item)
+            else:
+                keys.append(key)
+        for path in objects:
+            linker.add(str(path), path.read_bytes())
+        unknown = {name for group in explicit for name in group} | set(arguments.base)
+        if missing := unknown - set(keys):
+            raise OverlayError(f"not among the objects: {' '.join(sorted(missing))}")
         fixed += [linker.objects[key] for key in arguments.base]
         movable = [linker.objects[key] for key in keys if key not in arguments.base]
         if explicit:
@@ -420,6 +430,7 @@ def main() -> None:
     parser.add_argument("--ld", type=Path, required=True)
     parser.add_argument("--overlay", action="append", default=[])
     parser.add_argument("--base", action="append", default=[])
+    parser.add_argument("--system-library", action="append", default=[], type=Path)
     parser.add_argument("--verbose", action="store_true")
     arguments, link_command = parser.parse_known_args()
     try:

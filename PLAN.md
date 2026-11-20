@@ -413,11 +413,14 @@ one 64K space.
 - `scripts/ovld.py` links an overlay program. Stage `compat` writes the driver
   `tools/bin/pdp11-2bsd-ovld`, which takes a `pdp11-2bsd-cc` link command, so it can
   be a Makefile's `CCLD`. It links once with GNU `ld` to learn which library members
-  the program needs, puts them and `crt0.o` in the base, splits the objects into the
-  base and overlays, and links everything as plain objects with the native `ld` under
-  apout. Automatic layout: the smallest window that works; as many small objects as fit
+  the program needs. `crt0.o` and the members of the system archives (compat, native
+  libc, libgcc: the driver names their directories with `--system-library`) go in the
+  base. The objects and the members of the program's own archives are split into the
+  base and overlays, and everything is linked as plain objects with the native `ld`
+  under apout. Automatic layout: the smallest window that works; as many small objects as fit
   go in the base, and the rest are packed largest first. `--overlay FILE,FILE` and
-  `--base FILE` choose by hand, and `--verbose` prints the layout. An object file is
+  `--base FILE` choose by hand (a member is `ARCHIVE(MEMBER)`), and `--verbose`
+  prints the layout. An object file is
   the smallest unit.
 - Native `ld`: `/bin/ld` from `pdp1183`, SHA-256
   `dcb80ac3fb3c685ee694127582ded989ccd1a7b47ec3c098786fb33504fe8f64`, fetched by stage

@@ -423,7 +423,9 @@ EOF
   cat > "${OVERLAY_DRIVER}" << EOF
 #!/bin/sh
 exec python3 -I "${REPO}/scripts/ovld.py" --cc "${COMPAT_DRIVER}" \
-  --apout "${SRC}/apout/apout" --ld "${SYSROOT_457}/bin/ld" "\$@"
+  --apout "${SRC}/apout/apout" --ld "${SYSROOT_457}/bin/ld" \
+  --system-library "${compat_dir}" --system-library "${SYSROOT_457}/cross" \
+  --system-library "$(dirname "$("${cc}" -print-libgcc-file-name)")" "\$@"
 EOF
   chmod +x "${COMPAT_DRIVER}" "${OVERLAY_DRIVER}"
   for member in "${COMPAT_MEMBERS[@]}"; do
