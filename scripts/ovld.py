@@ -18,6 +18,10 @@ ovld.py --cc CC --apout APOUT --ld LD [OPTION...] CC_LINK_ARGUMENT...
     --verbose prints the layout. Then LD, the native ld, links them all as plain
     objects under APOUT, with no archives.
 
+    LD puts an entry stub in the base for each global function in an overlay.
+    A global function of a movable object that no other linked file refers to
+    needs no stub, so it is made local first.
+
     The base and the overlay window each start on an 8K boundary of the 64K text
     space, so the base, rounded up to 8K, plus the largest overlay, rounded up to
     8K, must fit in 64K. Data, bss, and the stack share their own 64K.
@@ -49,8 +53,10 @@ FLAG_RELOCATION_STRIPPED = 1
 SYMBOL_BYTES = 8
 # n_type values.
 N_TYPE_MASK = 0o37
+N_UNDF = 0o0
 N_TEXT = 0o2
 N_EXT = 0o40
+SYMBOL_TYPE = 4
 # The native ld puts an 8 byte entry stub in the base for each global text
 # symbol of an overlay: mov $function+4, r1; jsr r5, ovhndlrN.
 STUB_BYTES = 8
@@ -101,29 +107,48 @@ def round_up(value: int, unit: int) -> int:
 
 @dataclass
 class ObjectFile:
-    """An a.out object file's sizes and its global text symbols."""
+    """An a.out object file's sizes, global text symbols, and undefined names."""
 
     name: str
     text: int
     data: int
     globals: list[str] = field(default_factory=list)
+    undefined: list[str] = field(default_factory=list)
 
 
-def parse_object(name: str, data: bytes) -> ObjectFile:
-    """Read an a.out 0407 object's header and its global text symbols."""
+def symbols(name: str, data: bytes) -> Iterable[tuple[int, int, str]]:
+    """Yield each symbol of an a.out 0407 object as (offset, type, name)."""
     if len(data) < HEADER_BYTES or word(data, MAGIC) != OBJECT_MAGIC:
         raise OverlayError(f"{name}: not an a.out object file")
     text, size = word(data, TEXT), word(data, DATA)
     relocations = 0 if word(data, FLAG) & FLAG_RELOCATION_STRIPPED else text + size
-    symbols = HEADER_BYTES + text + size + relocations
-    strings = symbols + word(data, SYMS)
+    start = HEADER_BYTES + text + size + relocations
+    strings = start + word(data, SYMS)
+    for offset in range(start, strings, SYMBOL_BYTES):
+        name_start = strings + long_word(data, offset)
+        symbol = data[name_start : data.index(b"\0", name_start)].decode("ascii")
+        yield offset, data[offset + SYMBOL_TYPE], symbol
+
+
+def parse_object(name: str, data: bytes) -> ObjectFile:
+    """Read an a.out 0407 object's header and its global symbols."""
     names = []
-    for offset in range(symbols, strings, SYMBOL_BYTES):
-        kind = data[offset + 4]
-        if kind & N_EXT and kind & N_TYPE_MASK == N_TEXT:
-            start = strings + long_word(data, offset)
-            names.append(data[start : data.index(b"\0", start)].decode("ascii"))
-    return ObjectFile(name, text, size, names)
+    undefined = []
+    for _, kind, symbol in symbols(name, data):
+        if kind == N_EXT | N_TEXT:
+            names.append(symbol)
+        elif kind == N_EXT | N_UNDF:
+            undefined.append(symbol)
+    return ObjectFile(name, word(data, TEXT), word(data, DATA), names, undefined)
+
+
+def localize(name: str, data: bytes, names: set[str]) -> bytes:
+    """Return an object with the named global text symbols made local."""
+    result = bytearray(data)
+    for offset, kind, symbol in symbols(name, data):
+        if kind == N_EXT | N_TEXT and symbol in names:
+            result[offset + SYMBOL_TYPE] = N_TEXT
+    return bytes(result)
 
 
 def archive_members(data: bytes) -> dict[str, tuple[bytes, int]]:
@@ -262,6 +287,16 @@ class Linker:
         self.objects[key] = parse_object(key, data)
         return self.objects[key]
 
+    def localize_unreferenced(self, keys: Iterable[str]) -> None:
+        """Make local the global text symbols no other object refers to."""
+        referenced = {name for item in self.objects.values() for name in item.undefined}
+        for key in keys:
+            unreferenced = set(self.objects[key].globals) - referenced
+            if unreferenced:
+                path = self.root / "tmp" / self.native_names[key]
+                path.write_bytes(localize(key, path.read_bytes(), unreferenced))
+                self.objects[key] = parse_object(key, path.read_bytes())
+
     def native(self, apout: Path, command: Sequence[str]) -> None:
         """Run a native command under apout in the scratch directory."""
         if len(command) > NATIVE_ARGUMENT_LIMIT:
@@ -363,6 +398,7 @@ def link(arguments: argparse.Namespace) -> Layout:
         unknown = {name for group in explicit for name in group} | set(arguments.base)
         if missing := unknown - set(keys):
             raise OverlayError(f"not among the objects: {' '.join(sorted(missing))}")
+        linker.localize_unreferenced(keys)
         fixed += [linker.objects[key] for key in arguments.base]
         movable = [linker.objects[key] for key in keys if key not in arguments.base]
         if explicit:

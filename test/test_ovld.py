@@ -9,6 +9,7 @@ from ovld import (
     MAX_OVERLAYS,
     N_EXT,
     N_TEXT,
+    N_UNDF,
     NATIVE_ARGUMENT_LIMIT,
     OBJECT_MAGIC,
     OVERLAY_MAGIC,
@@ -23,14 +24,13 @@ from ovld import (
     check_gnu_output,
     fits,
     in_directories,
+    localize,
     map_members,
     pack,
     parse_object,
     plan,
     split_link_command,
 )
-
-N_UNDF = 0
 
 
 def words(*values: int) -> bytes:
@@ -61,7 +61,26 @@ def item(name: str, text: int, globals_count: int = 0) -> ObjectFile:
 
 def test_object_global_text_symbols() -> None:
     parsed = parse_object("t.o", object_file())
-    assert (parsed.text, parsed.globals) == (4, ["_f"])
+    assert (parsed.text, parsed.globals, parsed.undefined) == (4, ["_f"], ["_g"])
+
+
+def test_localize_makes_global_text_symbol_local() -> None:
+    parsed = parse_object("t.o", localize("t.o", object_file(), {"_f"}))
+    assert (parsed.globals, parsed.undefined) == ([], ["_g"])
+
+
+def test_localize_keeps_other_symbols() -> None:
+    assert localize("t.o", object_file(), {"_g", "_h"}) == object_file()
+
+
+def test_localize_unreferenced_keeps_referenced(tmp_path: Path) -> None:
+    linker = Linker(tmp_path)
+    linker.add("a.o", object_file(defined="_f", needed="_g"))
+    linker.add("b.o", object_file(defined="_g", needed="_h"))
+    linker.localize_unreferenced(["a.o", "b.o"])
+    assert linker.objects["a.o"].globals == []
+    assert linker.objects["b.o"].globals == ["_g"]
+    assert parse_object("a.o", (tmp_path / "tmp" / "o0.o").read_bytes()).globals == []
 
 
 def test_native_refuses_too_many_arguments(tmp_path: Path) -> None:

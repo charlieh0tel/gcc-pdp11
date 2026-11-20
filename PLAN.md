@@ -417,11 +417,15 @@ one 64K space.
   libc, libgcc: the driver names their directories with `--system-library`) go in the
   base. The objects and the members of the program's own archives are split into the
   base and overlays, and everything is linked as plain objects with the native `ld`
-  under apout. Automatic layout: the smallest window that works; as many small objects as fit
-  go in the base, and the rest are packed largest first. `--overlay FILE,FILE` and
-  `--base FILE` choose by hand (a member is `ARCHIVE(MEMBER)`), and `--verbose`
-  prints the layout. An object file is
-  the smallest unit.
+  under apout. Automatic layout: the smallest window that works; as many small objects
+  as fit go in the base, and the rest are packed largest first. `--overlay FILE,FILE`
+  and `--base FILE` choose by hand (a member is `ARCHIVE(MEMBER)`), and `--verbose`
+  prints the layout. An object file is the smallest unit.
+- The native `ld` puts an 8 byte stub in the base for each global function in an
+  overlay. `ovld.py` first makes local each global function of a movable object that
+  no other linked file refers to, so it gets no stub. GNU `as` resolves calls within
+  one object without the symbol, so this is safe. For `bash`, 265 of 1015 global
+  functions need no stub.
 - Native `ld`: `/bin/ld` from `pdp1183`, SHA-256
   `dcb80ac3fb3c685ee694127582ded989ccd1a7b47ec3c098786fb33504fe8f64`, fetched by stage
   `sysroot_457` into `sysroot-457/bin`. Under apout it needs `getdtablesize` to fit
