@@ -533,11 +533,36 @@ stage_dash() {
       ac_cv_func_getrlimit=no CC="${COMPAT_DRIVER}" CFLAGS="${common_flags}" \
       CC_FOR_BUILD="gcc -I${host_dir}"
     make -C src builtins.def
-    make -j"${JOBS}" CFLAGS="${common_flags} ${small_flags}"
+    make -j"${JOBS}" CFLAGS="${common_flags} ${small_flags}" \
+      CCLD="${OVERLAY_DRIVER} --verbose"
   ) >"${BUILD}/dash.log" 2>&1 || die "dash failed: ${BUILD}/dash.log"
 }
 
 # Run the test script and an interactive session with dash on a real machine.
+# Link test/overlay with its two overlay files in overlays, and run it under
+# apout and on a real machine.
+stage_overlay_test() {
+  local -r dir="${BUILD}/overlay"
+  local -r program="${dir}/overlay"
+  local name output
+  rm -rf "${dir}"
+  mkdir -p "${dir}"
+  for name in main a b; do
+    "${COMPAT_DRIVER}" -Os -mcsv -Wall -Wextra -Werror \
+      -c "${REPO}/test/overlay/overlay_${name}.c" -o "${dir}/overlay_${name}.o"
+  done
+  "${OVERLAY_DRIVER}" --verbose --overlay "${dir}/overlay_a.o" \
+    --overlay "${dir}/overlay_b.o" -o "${program}" "${dir}/overlay_main.o" \
+    "${dir}/overlay_a.o" "${dir}/overlay_b.o"
+  output="$(APOUT_ROOT="${SYSROOT}" "${SRC}/apout/apout" "${program}")" \
+    || die "overlay: nonzero exit under apout: ${output}"
+  [[ "${output}" == "overlay: ok" ]] \
+    || die "overlay: unexpected output under apout: ${output}"
+  echo "apout ${output}"
+  remote put "${HARDWARE_HOST}" "${REMOTE_DIR}" "${program}"
+  remote run "${HARDWARE_HOST}" "${REMOTE_DIR}" "overlay: ok" "${program}"
+}
+
 stage_dash_test() {
   remote put "${HARDWARE_HOST}" "${REMOTE_DIR}" "${BUILD}/dash/src/dash" \
     "${REPO}/test/dash/dash_test.sh"

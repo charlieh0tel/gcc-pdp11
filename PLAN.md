@@ -531,12 +531,15 @@ driver links 0411, or 0410 with `-Wl,-n`, in the order
   wait for a newline.
 - `kilo` at `-Os`, patched: text 19588 bytes, data 2626, bss 188.
 - Stage `dash` builds `dash` 0.5.13.5 with `patches/dash-2.11bsd.patch` and
-  `patches/dash-2.11bsd.h`. Text 64888 bytes, data 10544, bss 118. Stage `dash_test` runs
-  `test/dash/dash_test.sh` and an interactive session on a real machine, which checks
-  `jobs`, `fg`, control-Z, `bg`, and `kill %1`. Removed to fit in 64K: the `printf`
-  builtin (`-DNO_PRINTF_BUILTIN`; `echo` stays), `ulimit`, `~user`, mail checks, and
-  fractions in `times`. Arithmetic is `long`, not 64 bits. Without these cuts, text is
-  87106 bytes. Compiler flags other than `-Os` save about 100 bytes.
+  `patches/dash-2.11bsd.h`, compiled with `-Os -mcsv` and linked with overlays by
+  `pdp11-2bsd-ovld` as 0431: base text 47744 bytes, overlay window 15680 (`expand.o` and
+  `parser.o`), a second overlay of 5840 (`jobs.o`), data 10806, bss 198. Stage
+  `dash_test` runs `test/dash/dash_test.sh` and an interactive session on a real
+  machine, which checks `jobs`, `fg`, control-Z, `bg`, and `kill %1`. Passes on
+  `pdp1183` and `pdp1153`. Removed: `ulimit`, `~user`, mail checks, and fractions in
+  `times`. Arithmetic is `long`, not 64 bits. The patch still lets
+  `-DNO_PRINTF_BUILTIN` drop the `printf` builtin. With it, and without `-mcsv` and
+  overlays, text is 64888 bytes.
 - Stage `dash_smoosh` runs the smoosh shell tests (`tests/shell`, 186 tests) with
   `dash` on SIMH, with `scripts/smoosh.py`. Suite: github.com/mgree/smoosh commit
   `cc67dbe6a4953e51431997eac025b5e3f46c3d2d`, tarball SHA-256
@@ -551,8 +554,8 @@ driver links 0411, or 0410 with `-Wl,-n`, in the order
   and `.err` where present. Files go both ways in tars on the transfer disk.
   Results: `build/dash-smoosh/summary.txt`, each test's `.out`, `.err`, `.ec`, and a
   `.diff` per failure. One run takes under a minute.
-- `dash_smoosh` result: 142 of 186 pass. No failure is a `dash` or compat bug. Of the
-  44 failures:
+- `dash_smoosh` result: 144 of 186 pass. No failure is a `dash` or compat bug. Of the
+  42 failures:
   - Upstream `dash` behavior (same on host `dash` 0.5.12, or a feature `dash` lacks), 31:
     status 2, not 1, for errors in special builtins and expansions
     (`builtin.command.nospecial`, `builtin.dot.nonexistent`, `builtin.exec.badredir`,
@@ -570,9 +573,8 @@ driver links 0411, or 0410 with `-Wl,-n`, in the order
     `semantics.interactive.expansion.exit`; `semantics.var.dashu` (no error for
     unset names in arithmetic); `builtin.dot.path` (`.` takes the first file in `PATH`,
     even when it is not readable).
-  - Build cuts, 4: `printf` builtin removed and `/usr/bin/printf` has no `%b`
-    (`semantics.ifs.combine.ws`, `semantics.var.star.format`); `--disable-fnmatch`, so
-    no `[.x.]` or `[=x=]` (`semantics.pattern.hyphen`, `semantics.pattern.rightbracket`).
+  - Build cuts, 2: `--disable-fnmatch`, so no `[.x.]` or `[=x=]`
+    (`semantics.pattern.hyphen`, `semantics.pattern.rightbracket`).
   - 2.11BSD environment, 7: no `head -n` (`benchmark.fact5`, `benchmark.while`; their
     `times` parsing also expects fractions); no `date +%s` (`builtin.kill.jobs`,
     `sh.monitor.bg`, `sh.monitor.fg`); no `mkfifo`
