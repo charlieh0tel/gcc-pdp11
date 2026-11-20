@@ -445,7 +445,9 @@ driver links 0411, or 0410 with `-Wl,-n`, in the order
     native code ignores `+` after `b`. `strcmp`, `strncmp`, `memcmp`, and `memchr`,
     because native code compares signed bytes. GCC folds constant calls as unsigned.
     `setjmp` and `longjmp`, because native `longjmp` restores `r2` to `r4` by walking `csv`
-    frames, and GCC code faults or gets wrong values. `getpgrp` takes no argument.
+    frames, and GCC code faults or gets wrong values. `longjmp` also maps the overlay
+    that called `setjmp`, from `__ovno` saved in word 8 of the `jmp_buf`. `getpgrp`
+    takes no argument.
     `getgroups` returns the count for a size of 0.
     `malloc`, `calloc`, `realloc`, and `free`, wrapped with names from `stdlib.h`,
     because native `free(NULL)` and `realloc(NULL, n)` corrupt the allocator, and
@@ -467,6 +469,9 @@ driver links 0411, or 0410 with `-Wl,-n`, in the order
   negative zero, which the format lacks. Not provided: `vscanf`, `vfscanf`, `vsscanf`,
   other wide character functions, `getopt_long`, `realpath`, `basename`, `dirname`, and
   `float` math such as `sqrtf`.
+- `bsearch` is built with `-mcsv` (`COMPAT_CSV_MEMBERS` in `build.sh`): it returns to
+  its caller after calling a function pointer, so in an overlay program it must restore
+  the caller's overlay.
 - Floating point output: a program referencing `fltused` pulls `fltfmt.o`. Others
   pull `nofltfmt.o`, which prints `?`, as native does. `COMPAT_MEMBERS` in `build.sh`
   sets the required archive order. `vfmt.c` must not use floating point.

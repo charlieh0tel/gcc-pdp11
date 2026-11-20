@@ -80,6 +80,9 @@ readonly COMPAT_MEMBERS=(math strtod difftime fltfmt vfprintf vsnprintf vfmt nof
   alloc asprintf assert bsearch calloc ctype exit fopen getline locale memchr memcmp
   putenv setjmp stdio stdlib strcmp string strncmp strsignal strtoll termios time unistd wchar wctype
   wrap)
+# Members that return to their caller after calling a function pointer, so they
+# need csv frames to restore the caller's overlay.
+readonly COMPAT_CSV_MEMBERS=(bsearch)
 readonly COMPAT_DRIVER="${TOOLS}/bin/pdp11-2bsd-cc"
 
 readonly ALL_STAGES=(fetch binutils gcc apout image sysroot check_bfd libc hello
@@ -387,7 +390,7 @@ stage_compat() {
   local -r compat_dir="${BUILD}/compat"
   local -r specs="${compat_dir}/2bsd.specs"
   local -r cc="${TOOLS}/bin/${TARGET}-gcc"
-  local -a objects=()
+  local -a objects=() member_flags
   local gcc_include member
   gcc_include="$("${cc}" -print-file-name=include)"
   rm -rf "${compat_dir}"
@@ -412,7 +415,12 @@ exec "${cc}" -specs="${specs}" -nostdinc -isystem "${REPO}/compat/include" \
 EOF
   chmod +x "${COMPAT_DRIVER}"
   for member in "${COMPAT_MEMBERS[@]}"; do
-    "${COMPAT_DRIVER}" -Os -Wall -Wextra -Werror -I"${REPO}/compat/lib" \
+    member_flags=()
+    if [[ " ${COMPAT_CSV_MEMBERS[*]} " == *" ${member} "* ]]; then
+      member_flags=(-mcsv)
+    fi
+    "${COMPAT_DRIVER}" -Os -Wall -Wextra -Werror "${member_flags[@]}" \
+      -I"${REPO}/compat/lib" \
       -c "${REPO}/compat/lib/${member}.c" -o "${compat_dir}/${member}.o"
     objects+=("${compat_dir}/${member}.o")
   done

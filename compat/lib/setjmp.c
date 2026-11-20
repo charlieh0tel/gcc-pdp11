@@ -11,10 +11,14 @@
      4 r4
      5 return address, as later calls overwrite the stack slot
      6, 7 signal mask
+     8 overlay number, __ovno from the native csv.o
 
    sigprocmask with how 3, SIG_SETMASK, and a null set only reads the mask. Native
    code preserves r2, r3, r4, and r5. Unlike native longjmp, this does not restore
-   the signal stack flags. */
+   the signal stack flags.
+
+   longjmp maps the overlay that called setjmp, with emt 0 as the native cret
+   does. Overlay 0 means the base, which is always mapped. */
 
 __asm__(
     ".text\n"
@@ -28,6 +32,7 @@ __asm__(
     "  mov r3, 6(r0)\n"
     "  mov r4, 010(r0)\n"
     "  mov (sp), 012(r0)\n"
+    "  mov __ovno, 020(r0)\n"
     "  add $014, r0\n"
     "  mov r0, -(sp)\n"
     "  clr -(sp)\n"
@@ -51,6 +56,15 @@ __asm__(
     "  bne 1f\n"
     "  inc r0\n"
     "1:\n"
+    "  mov r0, r4\n"
+    "  mov 020(r2), r0\n"
+    "  beq 2f\n"
+    "  cmp r0, __ovno\n"
+    "  beq 2f\n"
+    "  emt 0\n"
+    "  mov r0, __ovno\n"
+    "2:\n"
+    "  mov r4, r0\n"
     "  mov (r2), sp\n"
     "  mov 2(r2), r5\n"
     "  mov 012(r2), (sp)\n"
