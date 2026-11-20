@@ -1,0 +1,25 @@
+--- a/bfd/pdp11.c
++++ b/bfd/pdp11.c
+@@ -353,8 +353,11 @@
+   execp->a_syms = bfd_get_symcount (abfd) * EXTERNAL_NLIST_SIZE;
+   execp->a_entry = bfd_get_start_address (abfd);
+ 
++  /* The native 2.11BSD linker needs relocation words in every object file,
++     even when they are all zero.  */
+   if (obj_textsec (abfd)->reloc_count > 0
+-      || obj_datasec (abfd)->reloc_count > 0)
++      || obj_datasec (abfd)->reloc_count > 0
++      || (abfd->flags & EXEC_P) == 0)
+     {
+       execp->a_trsize = execp->a_text;
+       execp->a_drsize = execp->a_data;
+@@ -385,8 +388,7 @@
+ 	return false;
+     }
+ 
+-  if (obj_textsec (abfd)->reloc_count > 0
+-      || obj_datasec (abfd)->reloc_count > 0)
++  if (execp->a_trsize > 0 || execp->a_drsize > 0)
+     {
+       if (bfd_seek (abfd, N_TRELOFF (execp), SEEK_SET) != 0
+ 	  || !NAME (aout, squirt_out_relocs) (abfd, obj_textsec (abfd))

@@ -122,8 +122,10 @@ Fallback image source: the user's image build scripts.
 - Other `objcopy` differences on native objects, not patched:
   - Filename symbols (type 037) and register symbols (type 024) are written as
     absolute (type 01). 101 filename symbols in `libc.a` are affected.
-  - 46 objects whose relocations are all zero have them dropped, with `a_flag`
-    set to 1. Native `ld` handling of these is untested.
+- BFD dropped the relocation words of an object file whose relocations are all
+  zero and set `a_flag` to 1. Native `ld` rejects such a file with "No
+  relocation bits". `patches/binutils-2.47-pdp11-object-relocs.patch` writes
+  them for every object file. Executables are unchanged.
 - `pdp11-aout-ranlib` on `libc.a`: same 673 index entries and member order.
   19 bytes differ, all in the `__.SYMDEF` member header (offsets 25-51).
 - GNU `ld` with the native `libc.a` order: a program with `sprintf` and `exit`

@@ -131,8 +131,10 @@ stage_binutils() {
   rm -rf "${SRC:?}/${BINUTILS}" "${BUILD:?}/binutils"
   mkdir -p "${SRC}" "${BUILD}/binutils"
   tar xf "${DL}/gnu/${BINUTILS}.tar.xz" -C "${SRC}"
-  patch -d "${SRC}/${BINUTILS}" -p1 --quiet \
-    <"${REPO}/patches/binutils-2.47-pdp11-local-relocs.patch"
+  local patch_file
+  for patch_file in "${REPO}"/patches/"${BINUTILS}"-*.patch; do
+    patch -d "${SRC}/${BINUTILS}" -p1 --quiet <"${patch_file}"
+  done
   (
     cd "${BUILD}/binutils"
     "${SRC}/${BINUTILS}/configure" --target="${TARGET}" --prefix="${TOOLS}" \
