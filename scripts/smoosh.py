@@ -50,6 +50,13 @@ TEST_TIMEOUT_SECONDS = 30
 RUN_TIMEOUT_SECONDS = 7200
 COPY_TIMEOUT_SECONDS = 300
 TIMEOUT_SUFFIX = ".timeout"
+# Tests run as TEST_USER, with the uid and gid it has on pdp1183 and pdp1153. The
+# kit image has KIT_USER at that uid, which the entry replaces.
+TEST_USER = "ch"
+KIT_USER = "test"
+MASTER_PASSWD = "/etc/master.passwd"
+PASSWD = "/etc/passwd"
+TEST_USER_ENTRY = f"{TEST_USER}:*:100:10::0:0:{TEST_USER}:{GUEST_DIRECTORY}:/bin/sh"
 TAR_MODE_EXECUTABLE = 0o755
 TAR_MODE_FILE = 0o644
 
@@ -273,7 +280,22 @@ def run_on_guest(
         raise GuestError(f"{INPUT_TAR}: sum mismatch: guest {guest_sum}")
     console.run(f"tar xf {INPUT_TAR} 2>&1; rm -f {INPUT_TAR}", COPY_TIMEOUT_SECONDS)
     console.run("ls -l /bin/printf /usr/bin/printf /usr/ucb/printf 2>&1")
-    console.run(f"/bin/sh {RUNNER} 2>&1 | tail -1", RUN_TIMEOUT_SECONDS)
+    # The guest console takes lines of up to about 200 characters.
+    console.run(f"grep -v '^{KIT_USER}:' {MASTER_PASSWD} >{MASTER_PASSWD}.new")
+    console.run(f"echo '{TEST_USER_ENTRY}' >>{MASTER_PASSWD}.new")
+    console.run(f"mv {MASTER_PASSWD}.new {MASTER_PASSWD}; chmod 600 {MASTER_PASSWD}")
+    # mkpasswd -p writes FILE.orig in passwd format and FILE.dir and FILE.pag;
+    # getpwnam reads /etc/passwd and its database.
+    console.run(f"/sbin/mkpasswd -p {MASTER_PASSWD} 2>&1")
+    console.run(f"mv {MASTER_PASSWD}.orig {PASSWD}")
+    console.run(
+        f"mv {MASTER_PASSWD}.dir {PASSWD}.dir; mv {MASTER_PASSWD}.pag {PASSWD}.pag"
+    )
+    console.run(f"chown -R {TEST_USER} {base}")
+    console.run(
+        f"su {TEST_USER} -c '/bin/sh {base}/{RUNNER}' 2>&1 | tail -1",
+        RUN_TIMEOUT_SECONDS,
+    )
     console.run(
         f"cd {RESULTS}; tar cf ../{OUTPUT_TAR} . 2>&1; cd ..", COPY_TIMEOUT_SECONDS
     )
