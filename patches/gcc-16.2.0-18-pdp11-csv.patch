@@ -1,0 +1,194 @@
+--- a/gcc/config/pdp11/pdp11.cc
++++ b/gcc/config/pdp11/pdp11.cc
+@@ -175,6 +175,8 @@
+ static bool pdp11_scalar_mode_supported_p (scalar_mode);
+ static void pdp11_note_float_use (void);
+ static enum flt_eval_method pdp11_excess_precision (enum excess_precision_type);
++static bool pdp11_frame_pointer_required (void);
++static HOST_WIDE_INT pdp11_starting_frame_offset (void);
+ 
+ /* Initialize the GCC target structure.  */
+ #undef TARGET_ASM_BYTE_OP
+@@ -318,6 +320,12 @@
+ 
+ #undef  TARGET_STACK_PROTECT_RUNTIME_ENABLED_P
+ #define TARGET_STACK_PROTECT_RUNTIME_ENABLED_P hook_bool_void_false
++
++#undef  TARGET_FRAME_POINTER_REQUIRED
++#define TARGET_FRAME_POINTER_REQUIRED pdp11_frame_pointer_required
++
++#undef  TARGET_STARTING_FRAME_OFFSET
++#define TARGET_STARTING_FRAME_OFFSET pdp11_starting_frame_offset
+ 
+ /* A helper function to determine if REGNO should be saved in the
+    current function's stack frame.  */
+@@ -325,9 +333,55 @@
+ static inline bool
+ pdp11_saved_regno (unsigned regno)
+ {
++  /* csv saves the CPU registers.  */
++  if (TARGET_CSV && regno <= PC_REGNUM)
++    return false;
+   return !call_used_or_fixed_reg_p (regno) && df_regs_ever_live_p (regno);
+ }
+ 
++/* The csv frame, from high to low memory:
++   return address
++   saved r5		*** frame pointer points here ***
++   saved overlay number
++   saved r4, r3, r2
++   scratch word		*** stack pointer points here after csv ***
++   The locals start below the saved r2, so the first local word reuses the
++   scratch word.  */
++
++/* Bytes from the frame pointer down to the first local in a csv frame.  */
++#define CSV_SAVE_SIZE 8
++
++/* Bytes from the frame pointer down to the stack pointer after csv.  */
++#define CSV_FRAME_SIZE (CSV_SAVE_SIZE + UNITS_PER_WORD)
++
++/* Implement TARGET_FRAME_POINTER_REQUIRED.  csv frames are chained
++   through r5.  */
++
++static bool
++pdp11_frame_pointer_required (void)
++{
++  return TARGET_CSV;
++}
++
++/* Implement TARGET_STARTING_FRAME_OFFSET.  */
++
++static HOST_WIDE_INT
++pdp11_starting_frame_offset (void)
++{
++  return TARGET_CSV ? -CSV_SAVE_SIZE : 0;
++}
++
++/* Return the bytes to subtract from the stack pointer after csv to make
++   room for the locals.  */
++
++static HOST_WIDE_INT
++pdp11_csv_local_size (void)
++{
++  HOST_WIDE_INT fsize = (get_frame_size () + 1) & ~1;
++
++  return MAX (fsize - UNITS_PER_WORD, 0);
++}
++
+ /* Expand the function prologue.  */
+ 
+ /* Frame layout, from high to low memory (stack push order):
+@@ -344,6 +398,12 @@
+   unsigned regno;
+   rtx x, via_ac = NULL;
+ 
++  if (TARGET_CSV)
++    {
++      emit_insn (gen_csv ());
++      fsize = pdp11_csv_local_size ();
++    }
++
+   /* If we are outputting code for main, the switch FPU to the
+      right mode if TARGET_FPU.  */
+   if (MAIN_NAME_P (DECL_NAME (current_function_decl)) && TARGET_FPU)
+@@ -383,7 +443,7 @@
+ 	emit_move_insn (x, via_ac);
+       }
+ 
+-  if (frame_pointer_needed)
++  if (frame_pointer_needed && !TARGET_CSV)
+     emit_move_insn (frame_pointer_rtx, stack_pointer_rtx);
+ 
+   /* Make local variable space.  */
+@@ -405,6 +465,12 @@
+   unsigned regno;
+   rtx x, reg, via_ac = NULL;
+ 
++  if (TARGET_CSV)
++    {
++      emit_jump_insn (gen_cret ());
++      return;
++    }
++
+   /* Deallocate the local variables.  */
+   if (fsize || cfun->calls_alloca)
+     {
+@@ -1795,6 +1861,22 @@
+ {
+   /* Get the size of the register save area.  */
+ 
++  if (TARGET_CSV)
++    {
++      /* The saved r5 and the return address are above the frame pointer.  */
++      int fp_to_sp = CSV_FRAME_SIZE + pdp11_csv_local_size ();
++      int ap_to_fp = 2 * UNITS_PER_WORD;
++
++      if (from == FRAME_POINTER_REGNUM && to == STACK_POINTER_REGNUM)
++	return fp_to_sp;
++      else if (from == ARG_POINTER_REGNUM && to == FRAME_POINTER_REGNUM)
++	return ap_to_fp;
++      else if (from == ARG_POINTER_REGNUM && to == STACK_POINTER_REGNUM)
++	return ap_to_fp + fp_to_sp;
++      else
++	gcc_assert (0);
++    }
++
+   if (from == FRAME_POINTER_REGNUM && to == STACK_POINTER_REGNUM)
+     return get_frame_size ();
+   else if (from == ARG_POINTER_REGNUM && to == FRAME_POINTER_REGNUM)
+--- a/gcc/config/pdp11/pdp11.md
++++ b/gcc/config/pdp11/pdp11.md
+@@ -27,6 +27,7 @@
+     UNSPECV_SETD
+     UNSPECV_SETI
+     UNSPECV_CPYMEM
++    UNSPECV_CSV
+   ])
+ 
+ (define_constants
+@@ -188,6 +189,32 @@
+   ""
+   "rts\tpc")
+ 
++;; The native csv pushes r5 and points r5 at it, then pushes the current
++;; overlay number, r4, r3, r2, and a scratch word.  It overwrites r0 and r1.
++;; An overlay entry stub does the same work and enters 4 bytes after the
++;; function, so this must be its first instruction.
++(define_insn "csv"
++  [(unspec_volatile [(const_int 0)] UNSPECV_CSV)
++   (set (reg:HI FRAME_POINTER_REGNUM)
++	(plus:HI (reg:HI STACK_POINTER_REGNUM) (const_int -2)))
++   (set (reg:HI STACK_POINTER_REGNUM)
++	(plus:HI (reg:HI STACK_POINTER_REGNUM) (const_int -12)))
++   (clobber (reg:HI R0_REGNUM))
++   (clobber (reg:HI 1))
++   (clobber (mem:BLK (scratch)))]
++  "TARGET_CSV"
++  "jsr\tr5,csv"
++  [(set_attr "length" "4")])
++
++;; The native cret restores r2 to r5 and sp from the csv frame, restores the
++;; caller's overlay, and returns.  It keeps r0 and r1.
++(define_insn "cret"
++  [(return)
++   (use (reg:HI FRAME_POINTER_REGNUM))]
++  "TARGET_CSV"
++  "jmp\tcret"
++  [(set_attr "length" "4")])
++
+ (define_insn "blockage"
+   [(unspec_volatile [(const_int 0)] UNSPECV_BLOCKAGE)]
+   ""
+--- a/gcc/config/pdp11/pdp11.opt
++++ b/gcc/config/pdp11/pdp11.opt
+@@ -34,6 +34,10 @@
+ Target Mask(AC0)
+ Return floating-point results in ac0 (fr0 in Unix assembler syntax).
+ 
++mcsv
++Target Mask(CSV)
++Enter and leave functions through the native csv and cret routines, as 2.11BSD overlays need.
++
+ mdec-asm
+ Target RejectNegative Mask(DEC_ASM) Negative(mgnu-asm)
+ Use the DEC assembler syntax.

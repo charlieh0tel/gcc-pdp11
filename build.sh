@@ -556,7 +556,8 @@ stage_dash_smoosh() {
 # tests, such as "execute.exp=2000*". PDP11_TORTURE_LEVEL sets the optimization
 # level, such as O2, with O1 as the default. PDP11_TORTURE_COMPAT=1 uses the
 # compat headers and library, which stage compat builds, in place of the native
-# headers. Results are saved as build/<name>-<level>.sum and .log.
+# headers. PDP11_TORTURE_CSV=1 compiles the tests with -mcsv. Results are saved
+# as build/<name>-<level>.sum and .log.
 run_torture() {
   local -r name="$1"
   shift
@@ -576,6 +577,9 @@ run_torture() {
     board_cflags+=" -isystem $("${TOOLS}/bin/${TARGET}-gcc" -print-file-name=include)"
     board_cflags+=" -idirafter ${SYSROOT_457}/usr/include"
     board_ldflags=""
+  fi
+  if [[ -n "${PDP11_TORTURE_CSV:-}" ]]; then
+    board_cflags+=" -mcsv"
   fi
   mkdir -p "${lib}"
   cp "${SYSROOT_457}/lib/crt0.o" "${SYSROOT_457}/cross/libc.a" \

@@ -292,6 +292,13 @@ rebuild it on its own. Stage `gcc` builds from scratch.
   a count above 0 returns 0. It used to follow the frame pointer chain, which is
   right only for a caller that saves no registers other than `r5`. Code without the
   builtin is unchanged at every level (`test/abi`, `test/math`, `test/compat`).
+- `gcc-16.2.0-18-pdp11-csv.patch`: new option `-mcsv`, for overlay programs.
+  Functions start with `jsr r5,csv` and end with `jmp cret`, the native frame:
+  `r5` points at the saved `r5`, with the overlay number, `r4`, `r3`, and `r2` below
+  it, then the locals. `r5` is always the frame pointer. Without `-mcsv`, the
+  assembly of `test/abi` and `test/math` at four levels and of
+  `gcc.c-torture/execute` at `-O1`, `-O2`, and `-Os` (4414 files) is byte-identical.
+  Text of the `dash` objects at `-Os`: 51568 bytes with `-mcsv`, 51770 without.
 
 ## GCC 16.2.0 open items
 
@@ -333,6 +340,8 @@ rebuild it on its own. Stage `gcc` builds from scratch.
 | `-Os` | 1537           | 15                 | 25                | 0               | 3089/40/25                  | 79 to 80          |
 
 - SIMH takes 12 minutes per level.
+- `PDP11_TORTURE_CSV=1` compiles the tests with `-mcsv`. On SIMH with all 18
+  patches, `-O1` and `-O2` give the same result for every test as without it.
 - `PDP11_TORTURE_COMPAT=1` uses the headers and library from stage `compat`. Results
   on SIMH with all 17 patches:
 
