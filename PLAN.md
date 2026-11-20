@@ -341,7 +341,8 @@ rebuild it on its own. Stage `gcc` builds from scratch.
 
 - SIMH takes 12 minutes per level.
 - `PDP11_TORTURE_CSV=1` compiles the tests with `-mcsv`. On SIMH with all 18
-  patches, `-O1` and `-O2` give the same result for every test as without it.
+  patches, `-O0`, `-O1`, `-O2`, and `-Os` give the same result for every test as
+  without it.
 - `PDP11_TORTURE_COMPAT=1` uses the headers and library from stage `compat`. Results
   on SIMH with all 17 patches:
 
