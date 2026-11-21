@@ -12,10 +12,11 @@
 #   sysroot_457 hello_457 run_hardware abi_native abi_link abi_hardware
 #   abi_guest torture
 # They need PDP11_PASSWORD. Stage compat needs sysroot_457, and compat_test also
-# uses a real machine. Stages kilo, dash, and overlay_test need compat, and
-# kilo_test, dash_test, and overlay_test use a real machine. Stage torture_simh
-# runs the torture tests on SIMH instead, using the sysroot_457 files. Stage
-# dash_smoosh runs the smoosh shell tests with dash on SIMH. Optional settings:
+# uses a real machine. Stages kilo, dash, oksh, and overlay_test need compat, and
+# kilo_test, dash_test, oksh_test, and overlay_test use a real machine. Stage
+# torture_simh runs the torture tests on SIMH instead, using the sysroot_457 files.
+# Stage dash_smoosh runs the smoosh shell tests with dash on SIMH. Optional
+# settings:
 #   PDP11_USER        account (default ch)
 #   PDP11_HOST        machine for fetching and native compiles
 #   PDP11_HOSTS       machines that run_hardware uses
@@ -56,6 +57,8 @@ readonly APOUT_COMMIT="e469976542b1e28c90a504c69bdf0bc0704764ef"
 readonly APOUT_SHA256="489bc06dbb31163b5123033bebc0c071047194fddcbb37303d8e721a8961b6e3"
 readonly DASH="dash-0.5.13.5"
 readonly DASH_SHA256="40090101a2a491f13e901d3d48e90414f26634628b9bfff35ff540363c227a7d"
+readonly OKSH="oksh-7.9"
+readonly OKSH_SHA256="51b2d92515950c959dbf24f6fc33336db8c0526c2a50fee4ca598a18a6114a49"
 readonly KILO_COMMIT="323d93b29bd89a2cb446de90c4ed4fea1764176e"
 readonly KILO_SHA256="79e62c23fdf369fa0cbbeaab9fd8ae2848dcc0156faf6efc89ea274528b39723"
 readonly SMOOSH_COMMIT="cc67dbe6a4953e51431997eac025b5e3f46c3d2d"
@@ -569,6 +572,33 @@ stage_overlay_test() {
   echo "apout ${output}"
   remote put "${HARDWARE_HOST}" "${REMOTE_DIR}" "${program}"
   remote run "${HARDWARE_HOST}" "${REMOTE_DIR}" "overlay: ok" "${program}"
+}
+
+# Build oksh with its emacs and vi line editing, linked with overlays. configure
+# runs a test program, so it is skipped, and the patch's pconfig.h replaces its own.
+stage_oksh() {
+  local -r oksh_dir="${BUILD}/oksh"
+  fetch_file "https://github.com/ibara/oksh/releases/download/${OKSH}/${OKSH}.tar.gz" \
+    "${DL}/oksh/${OKSH}.tar.gz" "${OKSH_SHA256}"
+  rm -rf "${oksh_dir}"
+  mkdir -p "${oksh_dir}"
+  tar xzf "${DL}/oksh/${OKSH}.tar.gz" -C "${oksh_dir}" --strip-components=1
+  patch -d "${oksh_dir}" -p1 --quiet <"${REPO}/patches/oksh-2.11bsd.patch"
+  (
+    cd "${oksh_dir}"
+    CC="${COMPAT_DRIVER}" CFLAGS="-Os -w -mcsv -DSMALL" ./configure --no-thanks
+    cp "${REPO}/patches/oksh-2.11bsd-pconfig.h" pconfig.h
+    make -j"${JOBS}" CCLD="${OVERLAY_DRIVER} --verbose"
+  ) >"${BUILD}/oksh.log" 2>&1 || die "oksh failed: ${BUILD}/oksh.log"
+}
+
+stage_oksh_test() {
+  remote put "${HARDWARE_HOST}" "${REMOTE_DIR}" "${BUILD}/oksh/oksh" \
+    "${REPO}/test/oksh/oksh_test.sh"
+  remote sh "${HARDWARE_HOST}" "${REMOTE_DIR}" "chmod 755 oksh" \
+    "./oksh oksh_test.sh" | grep -a '^oksh: ok' \
+    || die "oksh test failed on ${HARDWARE_HOST}"
+  python3 "${REPO}/scripts/okshtest.py" "${HARDWARE_HOST}" "${REMOTE_DIR}"
 }
 
 stage_dash_test() {
