@@ -484,7 +484,9 @@ driver links 0411, or 0410 with `-Wl,-n`, in the order
   - `sys/types.h`: `size_t` is `unsigned int`, and GCC's is `short unsigned int`.
   - `sys/ioctl.h`: `('x'<<8)` needs K&R substitution inside a character constant.
     Under ISO C, every request would use group `x`.
-  - `sys/param.h`: `machine/machparam.h` defines `ULONG_MAX` as `0x7fffffff`.
+  - `sys/param.h`: `machine/machparam.h` redefines the `limits.h` names with the
+    minimums positive or unsigned (`INT_MIN` is `0x8000`) and `ULONG_MAX` as
+    `0x7fffffff`.
   - `limits.h`: `USHRT_MAX` is decimal, so it has type `long`.
   - `stdint.h`: no 64-bit, least, or fast types, and no limits.
   - `ctype.h`: `toupper` and `tolower` change any character.
