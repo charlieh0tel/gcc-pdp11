@@ -1,8 +1,8 @@
 """Use oksh line editing and job control over telnet on a running 2.11BSD machine.
 
 okshtest.py HOST DIRECTORY
-    Start the uploaded oksh in DIRECTORY, edit and recall lines in emacs and vi
-    modes, then run a job in the background, bring it to the foreground, start
+    Start the uploaded oksh in DIRECTORY, edit and recall lines in emacs mode,
+    then run a job in the background, bring it to the foreground, start
     another, stop it with control-Z, continue it in the background, and kill it.
     The password comes from the PDP11_PASSWORD environment variable, and the
     account from PDP11_USER (default ch).
@@ -19,7 +19,6 @@ from remote import DEFAULT_USER, PROMPT, Telnet
 # The default PS1 is the host name and "$ ".
 OKSH_PROMPT = rb"\$ $"
 LINE_END = b"\r"
-ESCAPE = b"\x1b"
 CONTROL_A = b"\x01"
 CONTROL_B = b"\x02"
 CONTROL_D = b"\x04"
@@ -51,11 +50,6 @@ STEPS = (
         output_line(b"abcd"),
     ),
     (b"echo keep drop" + CONTROL_W + LINE_END, OKSH_PROMPT, output_line(b"keep")),
-    (b"set -o vi" + LINE_END, OKSH_PROMPT, PROMPT_TEXT),
-    # Escape to command mode, x deletes the last character.
-    (b"echo xyz" + ESCAPE + b"x" + LINE_END, OKSH_PROMPT, output_line(b"xy")),
-    # k recalls the previous line.
-    (ESCAPE + b"k" + LINE_END, OKSH_PROMPT, output_line(b"xy")),
     (FIRST_JOB + b" &" + LINE_END, OKSH_PROMPT, b"[1]"),
     (b"jobs" + LINE_END, OKSH_PROMPT, b"Running"),
     # fg prints the job, waits for it, and leaves no job behind.

@@ -574,7 +574,7 @@ stage_overlay_test() {
   remote run "${HARDWARE_HOST}" "${REMOTE_DIR}" "overlay: ok" "${program}"
 }
 
-# Build oksh with its emacs and vi line editing, linked with overlays. configure
+# Build oksh with emacs line editing, linked with overlays. configure
 # runs a test program, so it is skipped, and the patch's pconfig.h replaces its own.
 stage_oksh() {
   local -r oksh_dir="${BUILD}/oksh"

@@ -24,6 +24,15 @@
  CFLAGS =	$cflags
  EOF
  
+@@ -41,7 +42,7 @@
+ OBJS =	alloc.o asprintf.o c_ksh.o c_sh.o c_test.o c_ulimit.o edit.o \\
+ 	emacs.o eval.o exec.o expr.o history.o io.o jobs.o lex.o mail.o \\
+ 	main.o misc.o path.o shf.o syn.o table.o trap.o tree.o tty.o var.o \\
+-	version.o vi.o confstr.o reallocarray.o siglist.o signame.o \\
++	version.o confstr.o reallocarray.o siglist.o signame.o \\
+ 	strlcat.o strlcpy.o strtonum.o unvis.o vis.o issetugid.o
+ 
+ all: \${PROG}
 @@ -51,7 +52,7 @@
  
  if [ $compileonly -eq 0 ] ; then
@@ -33,6 +42,27 @@
  EOF
  fi
  
+@@ -917,9 +918,9 @@
+ done
+ 
+ if [ ! -z "$CFLAGS" ] ; then
+-  cflags="$CFLAGS -DEMACS -DVI"
++  cflags="$CFLAGS -DEMACS"
+ else
+-  cflags="-DEMACS -DVI"
++  cflags="-DEMACS"
+ fi
+ 
+ if [ ! -z "$LDFLAGS" ] ; then
+@@ -1013,7 +1014,7 @@
+   xlc=1
+ fi
+ 
+-if [ "x$cflags" = "x-DEMACS -DVI" ] ; then
++if [ "x$cflags" = "x-DEMACS" ] ; then
+   printf "checking if the compiler accepts -g -O2... "
+   defaultcflagscheck
+   if [ $? -eq 0 ] ; then
 --- a/c_sh.c
 +++ b/c_sh.c
 @@ -861,13 +861,10 @@
