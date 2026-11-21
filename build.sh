@@ -476,9 +476,10 @@ stage_compat_test() {
   "${COMPAT_DRIVER}" -Os -o "${test_dir}/nofloat" "${source}/compat_nofloat.c"
   "${COMPAT_DRIVER}" -c -o "${test_dir}/termios_first.o" "${source}/compat_termios_first.c"
   "${COMPAT_DRIVER}" -c -o "${test_dir}/param_first.o" "${source}/compat_param_first.c"
-  "${TOOLS}/bin/${TARGET}-nm" "${test_dir}/compat-Os.0411" | grep -q ' _ecvt$' \
+  # Not grep -q: it stops reading, and nm killed by SIGPIPE fails the pipeline.
+  "${TOOLS}/bin/${TARGET}-nm" "${test_dir}/compat-Os.0411" | grep ' _ecvt$' >/dev/null \
     || die "compat test has no floating point output"
-  if "${TOOLS}/bin/${TARGET}-nm" "${test_dir}/nofloat" | grep -q ' _ecvt$'; then
+  if "${TOOLS}/bin/${TARGET}-nm" "${test_dir}/nofloat" | grep ' _ecvt$' >/dev/null; then
     die "program with no floating point links floating point output"
   fi
   files+=("${test_dir}/nofloat")
