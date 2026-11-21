@@ -398,6 +398,11 @@ one 64K space.
 
 - Layout: the base and the window each start on an 8K boundary, so the base rounded
   up to 8K plus the largest overlay rounded up to 8K must be at most 64K.
+- Size limit: the kernel's `MAXMEM` (`sys/h/param.h`, `(300*16)` clicks; boot message
+  `user mem = 307200`) caps text, all overlays, data, bss, and stack together at about
+  300K, or `exec` fails with `ENOMEM`. Tested on `pdp1183`: 291328 bytes of text with
+  390 of data runs; 267264 of text with 40390 of data does not. `bash` 5.3 with
+  `--enable-minimal-config` links (12 overlays) but needs about 366K, so it is not built.
 - Runtime, from native libc `csv.o`: the native `ld` puts a stub in the base for
   each global function of an overlay (`mov $function+4,r1; jsr r5,ovhndlrN`, 8 bytes).
   `ovhndlrN` maps overlay N with `emt 0` if needed and builds the `csv` frame,
