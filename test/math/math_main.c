@@ -29,6 +29,7 @@ extern double round_float();
 extern void *return_address();
 extern double held_across_modf();
 extern double held_across_atof();
+extern long long ll_expression();
 
 /* Values in ascending order, chosen around word boundaries. */
 static long slong_v[] = {
@@ -332,6 +333,7 @@ static void test_longlong_math()
 	if (ll_div(1000000000000LL, 1000000LL) != 1000000LL) bad("ll_div", 0, 0);
 	if (ll_div(-1000000000000LL, 1000000LL) != -1000000LL) bad("ll_div", 1, 0);
 	if (ll_mod(1000000000123LL, 1000LL) != 123LL) bad("ll_mod", 0, 0);
+	if (ll_expression() != 0x300000001LL) bad("ll_expression", 0, 0);
 	printf("long long math done\n");
 }
 

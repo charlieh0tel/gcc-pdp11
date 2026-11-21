@@ -299,6 +299,15 @@ rebuild it on its own. Stage `gcc` builds from scratch.
   assembly of `test/abi` and `test/math` at four levels and of
   `gcc.c-torture/execute` at `-O1`, `-O2`, and `-Os` (4414 files) is byte-identical.
   Text of the `dash` objects at `-Os`: 51568 bytes with `-mcsv`, 51770 without.
+- `gcc-16.2.0-19-pdp11-di-memory-operands.patch`: a `long long` add or subtract of two
+  memory operands into a register was an internal error at `-O1` and `-Os` with a
+  frame pointer ("unable to find a register to spill"). The result takes `r0` to `r3`,
+  `r5` is the frame pointer, and the two operands' base registers leave none. Before
+  register allocation, two memory operands are now allowed only when the result is
+  the first. Test: `ll_expression` in `test/math/`. Of 1697 files in
+  `gcc.c-torture/execute`, `test/abi`, and `test/math`, the assembly of 3 to 5
+  changes at `-O1`, `-O2`, and `-Os`. On SIMH, every torture test gives the same
+  result as before at all four levels and at `-Os -mcsv`. libgcc code is unchanged.
 
 ## GCC 16.2.0 open items
 

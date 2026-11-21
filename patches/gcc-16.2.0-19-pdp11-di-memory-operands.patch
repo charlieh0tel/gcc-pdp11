@@ -1,0 +1,86 @@
+--- a/gcc/config/pdp11/pdp11.cc
++++ b/gcc/config/pdp11/pdp11.cc
+@@ -2033,6 +2033,17 @@
+   return (unsigned) n < 4;
+ }
+ 
++/* Condition of adddi3 and subdi3: before register allocation, two memory
++   operands only when operand 0 is operand 1.  Allocation may spill pseudos to
++   the stack, which needs no base register, so then anything goes.  */
++bool
++pdp11_di_operands_ok (rtx *operands)
++{
++  return (!can_create_pseudo_p () || lra_in_progress
++	  || !MEM_P (operands[1]) || !MEM_P (operands[2])
++	  || rtx_equal_p (operands[0], operands[1]));
++}
++
+ /* Expand a shift insn.  Returns true if the expansion was done,
+    false if it needs to be handled by the caller.  */
+ bool
+--- a/gcc/config/pdp11/pdp11.md
++++ b/gcc/config/pdp11/pdp11.md
+@@ -1089,11 +1089,25 @@
+   [(set_attr "length" "2,4")
+    (set_attr "base_cost" "6")])
+ 
+-(define_insn_and_split "adddi3"
++;; A DImode register is r0-r3, or r2-r5 without a frame pointer.  Two memory
++;; operands into another place need both base registers besides, so reload
++;; can run out of registers: allow them only when operand 0 is operand 1.
++(define_expand "adddi3"
++  [(set (match_operand:DI 0 "nonimmediate_operand")
++	(plus:DI (match_operand:DI 1 "general_operand")
++		 (match_operand:DI 2 "general_operand")))]
++  ""
++  "
++{
++  if (!pdp11_di_operands_ok (operands))
++    operands[2] = force_reg (DImode, operands[2]);
++}")
++
++(define_insn_and_split "*adddi3"
+   [(set (match_operand:DI 0 "nonimmediate_operand" "=&r,r,o,o")
+ 	(plus:DI (match_operand:DI 1 "general_operand" "%0,0,0,0")
+ 		 (match_operand:DI 2 "general_operand" "r,on,r,on")))]
+-  ""
++  "pdp11_di_operands_ok (operands)"
+   "#"
+   "reload_completed"
+   [(parallel [(set (match_dup 0) (plus:DI (match_dup 1) (match_dup 2)))
+@@ -1283,11 +1297,23 @@
+   [(set_attr "length" "2,4")
+    (set_attr "base_cost" "6")])
+ 
+-(define_insn_and_split "subdi3"
++;; See adddi3 for the condition.
++(define_expand "subdi3"
++  [(set (match_operand:DI 0 "nonimmediate_operand")
++	(minus:DI (match_operand:DI 1 "general_operand")
++		  (match_operand:DI 2 "general_operand")))]
++  ""
++  "
++{
++  if (!pdp11_di_operands_ok (operands))
++    operands[2] = force_reg (DImode, operands[2]);
++}")
++
++(define_insn_and_split "*subdi3"
+   [(set (match_operand:DI 0 "nonimmediate_operand" "=&r,r,o,o")
+ 	(minus:DI (match_operand:DI 1 "general_operand" "0,0,0,0")
+ 		 (match_operand:DI 2 "general_operand" "r,on,r,on")))]
+-  ""
++  "pdp11_di_operands_ok (operands)"
+   "#"
+   "reload_completed"
+   [(parallel [(set (match_dup 0) (minus:DI (match_dup 1) (match_dup 2)))
+--- a/gcc/config/pdp11/pdp11-protos.h
++++ b/gcc/config/pdp11/pdp11-protos.h
+@@ -46,6 +46,7 @@
+ extern const char *pdp11_output_rotate (rtx *, enum rtx_code);
+ extern bool pushpop_regeq (rtx, int);
+ extern bool pdp11_small_shift (int);
++extern bool pdp11_di_operands_ok (rtx *);
+ 
+ #endif /* RTX_CODE */
+ 

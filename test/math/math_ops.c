@@ -99,3 +99,46 @@ double held_across_atof(x) double x; {
 	doubled = x * 2.0;
 	return doubled + atof("0.5");
 }
+
+/* A long long sum of two memory operands into a register, with a frame pointer,
+   leaves too few registers for reload unless the insn is split first. At -O1
+   and -Os this was an internal compiler error. */
+struct ll_value { int flag; long long i; };
+static int ll_ops[] = { 0, 1, 2, 0, 3, 3, 3 };
+static int ll_next;
+static struct ll_value ll_values[8];
+
+__attribute__((optimize("no-omit-frame-pointer")))
+static struct ll_value *ll_evaluate(depth) int depth; {
+	struct ll_value *left = &ll_values[ll_next];
+	struct ll_value *right = &ll_values[ll_next + 1];
+	long long result = 0;
+	int op;
+
+	for (op = ll_ops[ll_next++]; op < 3 && depth; op = ll_ops[ll_next++]) {
+		switch (op) {
+		case 0:
+			result = left->i + right->i;
+			/* fall through */
+		case 1: {
+			int nonzero = left->i != 0;
+
+			right = ll_evaluate(depth - 1);
+			left = nonzero ? left : right;
+		}
+		}
+		if (op != 2)
+			left->i = result;
+	}
+	return left;
+}
+
+/* Returns values[0] + values[1], 0x300000001. */
+long long ll_expression() {
+	int n;
+
+	for (n = 0; n < 8; n++)
+		ll_values[n].i = 0x100000000LL * (n + 1) + n;
+	ll_next = 0;
+	return ll_evaluate(2)->i;
+}
