@@ -2,9 +2,10 @@
 #define _COMPAT_SYS_TIME_H_
 
 #include <sys/types.h>
-#include <time.h>
 
+/* Native first: it defines struct timespec, which <time.h> uses. */
 #include_next <sys/time.h>
+#include <time.h>
 
 int adjtime(const struct timeval *, struct timeval *);
 int getitimer(int, struct itimerval *);

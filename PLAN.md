@@ -504,6 +504,8 @@ driver links 0411, or 0410 with `-Wl,-n`, in the order
     `_POSIX_VERSION` (now `198808L` in `unistd.h`).
   - `sys/ioctl.h`: `ECHO`, `NOFLSH`, and `TOSTOP` are `sgtty` flags with other values
     than in `termios.h`. `termios.h` keeps its values in either include order.
+  - `sys/time.h`: defines `struct timespec`, so `time.h` includes it rather than
+    defining it again, which C before C23 rejects.
 - Added or replaced in `libcompat.a`:
   - Replaced: the `printf` family, which returns a count and handles `%lld`, `%zu`,
     `%td`, and `%jd`. `exit`, with `atexit`. `fopen`, `freopen`, and `fdopen`, because

@@ -26,10 +26,8 @@ struct tm {
   char *tm_zone;
 };
 
-struct timespec {
-  time_t tv_sec;
-  long tv_nsec;
-};
+/* struct timespec comes from native <sys/time.h>. */
+#include <sys/time.h>
 
 char *asctime(const struct tm *);
 clock_t clock(void);
