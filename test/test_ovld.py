@@ -13,6 +13,10 @@ from ovld import (
     NATIVE_ARGUMENT_LIMIT,
     OBJECT_MAGIC,
     OVERLAY_MAGIC,
+    RELOCATION_EXTERNAL,
+    RELOCATION_INDEX_SHIFT,
+    RELOCATION_PC_RELATIVE,
+    RELOCATION_TEXT,
     SPLIT_MAGIC,
     STUB_BYTES,
     Layout,
@@ -25,11 +29,14 @@ from ovld import (
     fits,
     in_directories,
     localize,
+    long_bytes,
     map_members,
     pack,
     parse_object,
     plan,
     split_link_command,
+    stub_pointers,
+    symbols,
 )
 
 
@@ -37,11 +44,9 @@ def words(*values: int) -> bytes:
     return b"".join(value.to_bytes(2, "little") for value in values)
 
 
-def symbol(string_offset: int, kind: int) -> bytes:
+def symbol(string_offset: int, kind: int, value: int = 0) -> bytes:
     """An nlist entry: PDP-11 long string offset, type, overlay, value."""
-    return (
-        words(string_offset >> 16, string_offset & 0xFFFF) + bytes([kind, 0]) + words(0)
-    )
+    return long_bytes(string_offset) + bytes([kind, 0]) + words(value)
 
 
 def object_file(flag: int = 0, defined: str = "_f", needed: str = "_g") -> bytes:
@@ -49,10 +54,71 @@ def object_file(flag: int = 0, defined: str = "_f", needed: str = "_g") -> bytes
     text = words(0o240, 0o207)
     relocations = b"" if flag else words(0, 0)
     names = f"{defined}\0{needed}\0".encode()
-    strings = (4 + len(names)).to_bytes(4, "little") + names
+    strings = long_bytes(4 + len(names)) + names
     symbols = symbol(4, N_EXT | N_TEXT) + symbol(5 + len(defined), N_EXT | N_UNDF)
     header = words(OBJECT_MAGIC, len(text), 0, 0, len(symbols), 0, 0, flag)
     return header + text + relocations + symbols + strings
+
+
+# Data words of pointer_object(): the address of _f, of _s, and of the middle of
+# _s, each relocated against the text segment, then a pc-relative one to _f.
+POINTER_DATA = (0, 2, 4, 0)
+POINTER_RELOCATIONS = (RELOCATION_TEXT,) * 3 + (
+    RELOCATION_TEXT | RELOCATION_PC_RELATIVE,
+)
+
+
+def pointer_object() -> bytes:
+    """An object with global _f at text 0 and static _s at 2, and data words
+    that take addresses in its own text."""
+    text = words(0o240, 0o240, 0o240)
+    data = words(*POINTER_DATA)
+    relocations = words(0, 0, 0) + words(*POINTER_RELOCATIONS)
+    names = b"_f\0_s\0"
+    strings = long_bytes(4 + len(names)) + names
+    symbols_ = symbol(4, N_EXT | N_TEXT, 0) + symbol(7, N_TEXT, 2)
+    header = words(OBJECT_MAGIC, len(text), len(data), 0, len(symbols_), 0, 0, 0)
+    return header + text + data + relocations + symbols_ + strings
+
+
+def data_word(data: bytes, index: int, relocation: bool = False) -> int:
+    """A data word of pointer_object(), or its relocation word."""
+    offset = 16 + 6 + (6 + 8 if relocation else 0) + 2 * index
+    return int.from_bytes(data[offset : offset + 2], "little")
+
+
+def test_stub_pointers_relocates_against_symbols() -> None:
+    result = stub_pointers("t.o", pointer_object(), ".ovld.o3")
+    external = RELOCATION_EXTERNAL
+    assert (
+        data_word(result, 0, relocation=True) == 0 << RELOCATION_INDEX_SHIFT | external
+    )
+    assert (
+        data_word(result, 1, relocation=True) == 1 << RELOCATION_INDEX_SHIFT | external
+    )
+    assert (data_word(result, 0), data_word(result, 1)) == (0, 0)
+    assert [kind for _, kind, _ in symbols("t.o", result)] == [N_EXT | N_TEXT] * 2
+    assert [name for _, _, name in symbols("t.o", result)] == ["_f", "_s.ovld.o3"]
+    assert parse_object("t.o", result).pointers == ["_f", "_s.ovld.o3"]
+
+
+def test_stub_pointers_leaves_other_addresses() -> None:
+    result = stub_pointers("t.o", pointer_object(), ".ovld.o3")
+    for index in (2, 3):
+        assert data_word(result, index) == POINTER_DATA[index]
+        assert data_word(result, index, relocation=True) == POINTER_RELOCATIONS[index]
+
+
+def test_stub_pointers_without_pointers() -> None:
+    assert stub_pointers("t.o", object_file(), ".ovld.o0") == object_file()
+
+
+def test_localize_unreferenced_keeps_pointers(tmp_path: Path) -> None:
+    linker = Linker(tmp_path)
+    linker.add("a.o", pointer_object())
+    linker.stub_pointers(["a.o"])
+    linker.localize_unreferenced(["a.o"])
+    assert linker.objects["a.o"].globals == ["_f", "_s.ovld.o0"]
 
 
 def item(name: str, text: int, globals_count: int = 0) -> ObjectFile:

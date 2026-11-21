@@ -19,8 +19,12 @@ ovld.py --cc CC --apout APOUT --ld LD [OPTION...] CC_LINK_ARGUMENT...
     objects under APOUT, with no archives.
 
     LD puts an entry stub in the base for each global function in an overlay.
-    A global function of a movable object that no other linked file refers to
-    needs no stub, so it is made local first.
+    GNU as relocates a function address taken in the function's own object
+    against the text segment, which would bypass the stub, so in each movable
+    object these become relocations against the function's symbol, and a
+    static function so used is made global as NAME.ovld.oN. A global function
+    of a movable object that no linked file refers to by name needs no stub, so
+    it is made local.
 
     The base and the overlay window each start on an 8K boundary of the 64K text
     space, so the base, rounded up to 8K, plus the largest overlay, rounded up to
@@ -56,7 +60,20 @@ N_TYPE_MASK = 0o37
 N_UNDF = 0o0
 N_TEXT = 0o2
 N_EXT = 0o40
+# Byte offsets in a symbol: string offset (a long), type, overlay, value.
 SYMBOL_TYPE = 4
+SYMBOL_VALUE = 6
+# The string table starts with its own length, a long.
+STRING_TABLE_LENGTH_BYTES = 4
+# A relocation word for each text and data word: pc-relative flag, segment
+# type, and for an external relocation the symbol index.
+RELOCATION_PC_RELATIVE = 0o1
+RELOCATION_TYPE_MASK = 0o16
+RELOCATION_TEXT = 0o2
+RELOCATION_EXTERNAL = 0o10
+RELOCATION_INDEX_SHIFT = 4
+# Appended to a static function's name when it is made global for a stub.
+POINTER_NAME_SUFFIX = ".ovld."
 # The native ld puts an 8 byte entry stub in the base for each global text
 # symbol of an overlay: mov $function+4, r1; jsr r5, ovhndlrN.
 STUB_BYTES = 8
@@ -94,11 +111,23 @@ def word(data: bytes, index: int) -> int:
     return int.from_bytes(data[offset : offset + WORD_BYTES], "little")
 
 
+def word_at(data: bytes, offset: int) -> int:
+    """Return the little-endian word at a byte offset."""
+    return int.from_bytes(data[offset : offset + WORD_BYTES], "little")
+
+
 def long_word(data: bytes, offset: int) -> int:
     """Return the PDP-11 long at offset: the high word first."""
     high = int.from_bytes(data[offset : offset + WORD_BYTES], "little")
     low = int.from_bytes(data[offset + WORD_BYTES : offset + 2 * WORD_BYTES], "little")
     return high << 16 | low
+
+
+def long_bytes(value: int) -> bytes:
+    """Return a PDP-11 long: the high word first."""
+    return (value >> 16).to_bytes(WORD_BYTES, "little") + (value & 0xFFFF).to_bytes(
+        WORD_BYTES, "little"
+    )
 
 
 def round_up(value: int, unit: int) -> int:
@@ -114,32 +143,59 @@ class ObjectFile:
     data: int
     globals: list[str] = field(default_factory=list)
     undefined: list[str] = field(default_factory=list)
+    # Functions whose address the object itself takes, through their stubs.
+    pointers: list[str] = field(default_factory=list)
 
 
-def symbols(name: str, data: bytes) -> Iterable[tuple[int, int, str]]:
-    """Yield each symbol of an a.out 0407 object as (offset, type, name)."""
+def symbol_table(name: str, data: bytes) -> tuple[int, int]:
+    """Return the offsets of an a.out 0407 object's symbols and strings."""
     if len(data) < HEADER_BYTES or word(data, MAGIC) != OBJECT_MAGIC:
         raise OverlayError(f"{name}: not an a.out object file")
     text, size = word(data, TEXT), word(data, DATA)
     relocations = 0 if word(data, FLAG) & FLAG_RELOCATION_STRIPPED else text + size
     start = HEADER_BYTES + text + size + relocations
-    strings = start + word(data, SYMS)
+    return start, start + word(data, SYMS)
+
+
+def symbols(name: str, data: bytes) -> Iterable[tuple[int, int, str]]:
+    """Yield each symbol of an a.out 0407 object as (offset, type, name)."""
+    start, strings = symbol_table(name, data)
     for offset in range(start, strings, SYMBOL_BYTES):
         name_start = strings + long_word(data, offset)
         symbol = data[name_start : data.index(b"\0", name_start)].decode("ascii")
         yield offset, data[offset + SYMBOL_TYPE], symbol
 
 
+def relocations(data: bytes) -> Iterable[tuple[int, int]]:
+    """Yield the offset of each text and data word and of its relocation word."""
+    if word(data, FLAG) & FLAG_RELOCATION_STRIPPED:
+        return
+    size = word(data, TEXT) + word(data, DATA)
+    for offset in range(HEADER_BYTES, HEADER_BYTES + size, WORD_BYTES):
+        yield offset, offset + size
+
+
 def parse_object(name: str, data: bytes) -> ObjectFile:
     """Read an a.out 0407 object's header and its global symbols."""
     names = []
     undefined = []
+    kinds = []
     for _, kind, symbol in symbols(name, data):
+        kinds.append((kind, symbol))
         if kind == N_EXT | N_TEXT:
             names.append(symbol)
         elif kind == N_EXT | N_UNDF:
             undefined.append(symbol)
-    return ObjectFile(name, word(data, TEXT), word(data, DATA), names, undefined)
+    pointers = set()
+    for _, relocation_offset in relocations(data):
+        relocation = word_at(data, relocation_offset)
+        if relocation & RELOCATION_TYPE_MASK == RELOCATION_EXTERNAL:
+            kind, symbol = kinds[relocation >> RELOCATION_INDEX_SHIFT]
+            if kind == N_EXT | N_TEXT:
+                pointers.add(symbol)
+    return ObjectFile(
+        name, word(data, TEXT), word(data, DATA), names, undefined, sorted(pointers)
+    )
 
 
 def localize(name: str, data: bytes, names: set[str]) -> bytes:
@@ -149,6 +205,61 @@ def localize(name: str, data: bytes, names: set[str]) -> bytes:
         if kind == N_EXT | N_TEXT and symbol in names:
             result[offset + SYMBOL_TYPE] = N_TEXT
     return bytes(result)
+
+
+def stub_pointers(name: str, data: bytes, suffix: str) -> bytes:
+    """Return an object whose function addresses go through overlay stubs.
+
+    GNU as relocates the address of a function in the same object against the
+    text segment, not the symbol, so the native ld would give the function's
+    address in its overlay, valid only while that overlay is mapped. Each such
+    relocation becomes an external one against the function's symbol, which
+    the native ld points at the stub. A static function is made global first,
+    under its name plus suffix, so that it gets a stub.
+    """
+    result = bytearray(data)
+    strings = symbol_table(name, data)[1]
+    # Index and offset of the function symbol at each text address, global first.
+    functions: dict[int, tuple[int, int]] = {}
+    for index, (offset, kind, _) in enumerate(symbols(name, data)):
+        address = word_at(data, offset + SYMBOL_VALUE)
+        if kind == N_EXT | N_TEXT or (kind == N_TEXT and address not in functions):
+            functions[address] = (index, offset)
+    targets = set()
+    for content_offset, relocation_offset in relocations(data):
+        relocation = word_at(data, relocation_offset)
+        if relocation & (RELOCATION_PC_RELATIVE | RELOCATION_TYPE_MASK) != (
+            RELOCATION_TEXT
+        ):
+            continue
+        target = functions.get(word_at(data, content_offset))
+        if target is None:
+            continue
+        index, offset = target
+        external = index << RELOCATION_INDEX_SHIFT | RELOCATION_EXTERNAL
+        result[relocation_offset : relocation_offset + WORD_BYTES] = external.to_bytes(
+            WORD_BYTES, "little"
+        )
+        result[content_offset : content_offset + WORD_BYTES] = bytes(WORD_BYTES)
+        targets.add(offset)
+    added = bytearray()
+    length = long_word(data, strings)
+    for offset in sorted(targets):
+        if data[offset + SYMBOL_TYPE] != N_TEXT:
+            continue
+        name_start = strings + long_word(data, offset)
+        symbol = data[name_start : data.index(b"\0", name_start)]
+        result[offset : offset + STRING_TABLE_LENGTH_BYTES] = long_bytes(
+            length + len(added)
+        )
+        result[offset + SYMBOL_TYPE] = N_EXT | N_TEXT
+        added += symbol + suffix.encode() + b"\0"
+    if not added:
+        return bytes(result)
+    result[strings : strings + STRING_TABLE_LENGTH_BYTES] = long_bytes(
+        length + len(added)
+    )
+    return bytes(result[: strings + length]) + bytes(added)
 
 
 def archive_members(data: bytes) -> dict[str, tuple[bytes, int]]:
@@ -287,15 +398,31 @@ class Linker:
         self.objects[key] = parse_object(key, data)
         return self.objects[key]
 
+    def rewrite(self, key: str, data: bytes) -> None:
+        """Replace an object in the root and parse it again."""
+        (self.root / "tmp" / self.native_names[key]).write_bytes(data)
+        self.objects[key] = parse_object(key, data)
+
+    def read(self, key: str) -> bytes:
+        return (self.root / "tmp" / self.native_names[key]).read_bytes()
+
+    def stub_pointers(self, keys: Iterable[str]) -> None:
+        """Send the function addresses each object takes through stubs."""
+        for key in keys:
+            data = self.read(key)
+            suffix = POINTER_NAME_SUFFIX + Path(self.native_names[key]).stem
+            rewritten = stub_pointers(key, data, suffix)
+            if rewritten != data:
+                self.rewrite(key, rewritten)
+
     def localize_unreferenced(self, keys: Iterable[str]) -> None:
-        """Make local the global text symbols no other object refers to."""
+        """Make local the global text symbols no object refers to by name."""
         referenced = {name for item in self.objects.values() for name in item.undefined}
         for key in keys:
-            unreferenced = set(self.objects[key].globals) - referenced
+            item = self.objects[key]
+            unreferenced = set(item.globals) - referenced - set(item.pointers)
             if unreferenced:
-                path = self.root / "tmp" / self.native_names[key]
-                path.write_bytes(localize(key, path.read_bytes(), unreferenced))
-                self.objects[key] = parse_object(key, path.read_bytes())
+                self.rewrite(key, localize(key, self.read(key), unreferenced))
 
     def native(self, apout: Path, command: Sequence[str]) -> None:
         """Run a native command under apout in the scratch directory."""
@@ -398,6 +525,7 @@ def link(arguments: argparse.Namespace) -> Layout:
         unknown = {name for group in explicit for name in group} | set(arguments.base)
         if missing := unknown - set(keys):
             raise OverlayError(f"not among the objects: {' '.join(sorted(missing))}")
+        linker.stub_pointers(keys)
         linker.localize_unreferenced(keys)
         fixed += [linker.objects[key] for key in arguments.base]
         movable = [linker.objects[key] for key in keys if key not in arguments.base]

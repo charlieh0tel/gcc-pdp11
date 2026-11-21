@@ -17,6 +17,9 @@ int main(void) {
   check("bsearch calling the other overlay", find_in_table(7), 3);
   check("pointer to an overlay function", add_through(jump_back, 0), -1);
   check("pointer from the base", add_through(find_in_table, 9), 5);
+  check("static function from the other overlay", call_through(negate_pointer(), 4), -4);
+  check("same-file pointer from the other overlay", call_through(twice_pointer(), 4), 8);
+  check("same-file pointer equals stub", twice_pointer() == twice, 1);
   if (failures == 0) printf("overlay: ok\n");
   return failures != 0;
 }
