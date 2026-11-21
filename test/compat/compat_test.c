@@ -11,6 +11,7 @@
 #include <fcntl.h>
 #include <grp.h>
 #include <inttypes.h>
+#include <libgen.h>
 #include <limits.h>
 #include <locale.h>
 #include <math.h>
@@ -403,6 +404,29 @@ static void test_posix_additions(void) {
   check("wctype", iswctype(L'7', wctype("digit")) && !iswctype(L'a', wctype("digit")));
   check("wctype none", wctype("nothing") == 0 && !iswctype(L'a', 0));
   check("getopt declared", opterr == 1);
+  check("WCOREDUMP", WCOREDUMP(0200 | SIGQUIT) && !WCOREDUMP(SIGQUIT));
+  check("nice", nice(0) != -1);
+  check("seteuid", seteuid(geteuid()) == 0 && setegid(getegid()) == 0);
+  check("setgroups", setgroups(group_count, groups) == 0 || errno == EPERM);
+}
+
+/* Each row: path, basename, dirname. */
+static const char *const path_parts[][3] = {
+  {"/usr/lib", "lib", "/usr"}, {"/usr/", "usr", "/"}, {"usr", "usr", "."},
+  {"/", "/", "/"}, {"//", "/", "/"}, {"", ".", "."}, {"a//b//", "b", "a"},
+  {"/a", "a", "/"},
+};
+
+static void test_libgen(void) {
+  char path[16];
+  for (size_t i = 0; i < sizeof path_parts / sizeof path_parts[0]; i++) {
+    strcpy(path, path_parts[i][0]);
+    check(path_parts[i][0], strcmp(basename(path), path_parts[i][1]) == 0);
+    strcpy(path, path_parts[i][0]);
+    check(path_parts[i][0], strcmp(dirname(path), path_parts[i][2]) == 0);
+  }
+  check("basename null", strcmp(basename(NULL), ".") == 0);
+  check("dirname null", strcmp(dirname(NULL), ".") == 0);
 }
 
 static void test_high_bytes(void) {
@@ -643,6 +667,7 @@ int main(void) {
   test_string();
   test_high_bytes();
   test_posix_additions();
+  test_libgen();
   test_allocator();
   test_math();
   test_setjmp();

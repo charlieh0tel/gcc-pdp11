@@ -496,11 +496,12 @@ driver links 0411, or 0410 with `-Wl,-n`, in the order
     `sys/times.h`: does not include `time_t`. `errno.h`: no `EILSEQ`, which maps to `EINVAL`.
   - No prototypes: `sigsetmask`, `sigblock`, `sigpause`, `wait3`, `getrlimit`, `times`,
     `htonl`, `htons`, `ntohl`, `ntohs`, `pselect`, `getdtablesize`, `tzset`,
-    `siginterrupt`. The `pselect` mask has the native `sigset_t` type,
+    `siginterrupt`, `seteuid`, `setegid`, `setgroups`, `nice`. The `pselect` mask has the native `sigset_t` type,
     `unsigned long`, because native `sys/types.h` includes `sys/select.h` before
     `signal.h` defines `sigset_t`.
   - No `socklen_t` (now `int`, which the native socket calls take), no
-    `WIFCONTINUED` (always 0: the kernel never reports a continued child), and no
+    `WIFCONTINUED` (always 0: the kernel never reports a continued child), no
+    `WCOREDUMP` (now bit `0200` of the status), and no
     `_POSIX_VERSION` (now `198808L` in `unistd.h`).
   - `sys/ioctl.h`: `ECHO`, `NOFLSH`, and `TOSTOP` are `sgtty` flags with other values
     than in `termios.h`. `termios.h` keeps its values in either include order.
@@ -522,7 +523,7 @@ driver links 0411, or 0410 with `-Wl,-n`, in the order
   - Added: `snprintf`, `vsnprintf`, `asprintf`, `vasprintf`, `getline`, `getdelim`,
     `strtod`, `strtoll`, `strtoull`, `atoll`, `div`, `ldiv`, `lldiv`, `labs`, `llabs`,
     `bsearch`, `reallocarray`, `putenv`, `fgetpos`, `fsetpos`, `remove`, `raise`,
-    `getcwd`, `sysconf`, `stpcpy`, `strlcpy`, `strlcat`, `strnlen`, `strndup`,
+    `getcwd`, `sysconf`, `basename`, `dirname`, `stpcpy`, `strlcpy`, `strlcat`, `strnlen`, `strndup`,
     `strtok_r`, `strcoll`, `strxfrm`, `fmod`, `trunc`, `round`, `copysign`, `clock`,
     `difftime`, `mktime`, `clock_gettime`, `nanosleep`, `setlocale`, `localeconv`, and
     function forms of the `ctype.h` and `stdio.h` macros. `stpncpy`, `strsignal`,
@@ -534,8 +535,8 @@ driver links 0411, or 0410 with `-Wl,-n`, in the order
   - `termios.h` over `TIOCGETP`, `TIOCSETP`, `TIOCSETN`, `TIOCGETC`, and `TIOCSETC`.
 - Limits: `VMIN` and `VTIME` are stored, and `read` ignores them. `copysign` sees no
   negative zero, which the format lacks. Not provided: `vscanf`, `vfscanf`, `vsscanf`,
-  other wide character functions, `getopt_long`, `realpath`, `basename`, `dirname`, and
-  `float` math such as `sqrtf`.
+  other wide character functions, `getopt_long`, `realpath`, and `float` math such as
+  `sqrtf`.
 - `bsearch` is built with `-mcsv` (`COMPAT_CSV_MEMBERS` in `build.sh`): it returns to
   its caller after calling a function pointer, so in an overlay program it must restore
   the caller's overlay.

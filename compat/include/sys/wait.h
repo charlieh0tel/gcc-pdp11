@@ -18,6 +18,7 @@
 #define WEXITSTATUS(status) (((status) >> 8) & 0377)
 #define WTERMSIG(status) ((status) & 0177)
 #define WSTOPSIG(status) (((status) >> 8) & 0377)
+#define WCOREDUMP(status) (((status) & 0200) != 0)
 /* The kernel never reports that a stopped child continued. */
 #define WIFCONTINUED(status) 0
 

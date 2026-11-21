@@ -78,7 +78,7 @@ readonly INCLUDE_457_SHA256="4fad8ade1b95494e7ac37b706d1470938faf77cd3221b29f9a9
 # and then satisfies __fmt_float from nofltfmt, not fltfmt. The printf entry points
 # come before vfmt so that it is pulled in the same pass.
 readonly COMPAT_MEMBERS=(math strtod difftime fltfmt vfprintf vsnprintf vfmt nofltfmt
-  alloc asprintf assert bsearch calloc ctype exit fopen getline locale memchr memcmp
+  alloc asprintf assert bsearch calloc ctype exit fopen getline libgen locale memchr memcmp
   putenv setjmp stdio stdlib strcmp string strncmp strsignal strtoll termios time unistd wchar wctype
   wrap)
 # Members that return to their caller after calling a function pointer, so they
