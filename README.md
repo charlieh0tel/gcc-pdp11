@@ -24,8 +24,9 @@ and `images/`. Nothing is installed outside the repository.
 
 - gcc, g++, make, curl, patch, python3, `uv`
 - `pdp11` from the `simh` package (3.8.1)
-- For most stages past `hello`: a 2.11BSD patch level 457 machine reachable by
-  telnet and FTP, and the patch level 457 headers tar (see below).
+- For most stages past `hello`: the patch level 457 `crt0.o`, `libc.a`, `libm.a`,
+  and `/bin/ld`, from a directory or from a machine reachable by telnet and FTP,
+  and the patch level 457 headers tar (see below).
 
 ## Build
 
@@ -52,8 +53,9 @@ defaults except `PDP11_REMOTE_DIR`:
 `env.shfrag` in the repository root is ignored by git, for local settings:
 `. ./env.shfrag`. Keep the password out of it.
 
-Stage `sysroot_457` fetches `crt0.o`, `libc.a`, `libm.a`, and `/bin/ld` from
-`PDP11_HOST` and checks their SHA-256. It also needs
+Stage `sysroot_457` gets `crt0.o`, `libc.a`, `libm.a`, and `/bin/ld` from patch
+level 457 and checks their SHA-256: from `PDP11_457_DIR`, a directory holding the
+four files, if set, or else from `PDP11_HOST`. It also needs
 `dl/pl457/2.11BSD-pl457-usr-include.tar` (TUHS tape 457), which is not
 downloaded. Stage `compat` and everything built on it need `sysroot_457`.
 

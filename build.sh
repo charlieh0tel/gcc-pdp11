@@ -23,6 +23,9 @@
 #   PDP11_HOSTS       machines that run_hardware uses
 # Optional:
 #   PDP11_REMOTE_DIR  directory in the account's home (default tmp-YYYY-MM-DD)
+#   PDP11_457_DIR     directory with the patch level 457 crt0.o, libc.a, libm.a,
+#                     and ld, which stage sysroot_457 then uses in place of
+#                     PDP11_HOST
 #
 # Requires: gcc, g++, make, curl, patch, python3, and pdp11 (from the simh
 # package).
@@ -277,20 +280,32 @@ remote() {
   python3 "${REPO}/scripts/remote.py" "$@"
 }
 
-# Fetch the native crt0.o and libc.a from a real machine and index a copy.
+# Copy a patch level 457 file from PDP11_457_DIR, or fetch it from PDP11_HOST, and
+# check its hash. Arguments: directory on the machine, local directory, name, hash.
+get_457_file() {
+  local -r remote_dir="$1"
+  local -r local_dir="$2"
+  local -r name="$3"
+  local -r hash="$4"
+  mkdir -p "${local_dir}"
+  if [[ -n "${PDP11_457_DIR:-}" ]]; then
+    cp "${PDP11_457_DIR}/${name}" "${local_dir}/${name}"
+  else
+    [[ -n "${HARDWARE_HOST}" ]] || die "stage sysroot_457 needs PDP11_457_DIR or PDP11_HOST"
+    remote get "${HARDWARE_HOST}" "${remote_dir}" "${local_dir}" "${name}"
+  fi
+  hash_matches "${local_dir}/${name}" "${hash}" \
+    || die "${name} is not the expected patch level 457 file"
+}
+
+# Get the native crt0.o, libc.a, libm.a, and ld, index copies of the archives,
+# and unpack the headers.
 stage_sysroot_457() {
   mkdir -p "${SYSROOT_457}/cross"
-  remote get "${HARDWARE_HOST}" /lib "${SYSROOT_457}/lib" crt0.o libc.a
-  hash_matches "${SYSROOT_457}/lib/crt0.o" "${CRT0_457_SHA256}" \
-    || die "${HARDWARE_HOST}: crt0.o is not the expected patch level 457 file"
-  hash_matches "${SYSROOT_457}/lib/libc.a" "${LIBC_457_SHA256}" \
-    || die "${HARDWARE_HOST}: libc.a is not the expected patch level 457 file"
-  remote get "${HARDWARE_HOST}" /usr/lib "${SYSROOT_457}/usr/lib" libm.a
-  remote get "${HARDWARE_HOST}" /bin "${SYSROOT_457}/bin" ld
-  hash_matches "${SYSROOT_457}/bin/ld" "${LD_457_SHA256}" \
-    || die "${HARDWARE_HOST}: ld is not the expected patch level 457 file"
-  hash_matches "${SYSROOT_457}/usr/lib/libm.a" "${LIBM_457_SHA256}" \
-    || die "${HARDWARE_HOST}: libm.a is not the expected patch level 457 file"
+  get_457_file /lib "${SYSROOT_457}/lib" crt0.o "${CRT0_457_SHA256}"
+  get_457_file /lib "${SYSROOT_457}/lib" libc.a "${LIBC_457_SHA256}"
+  get_457_file /usr/lib "${SYSROOT_457}/usr/lib" libm.a "${LIBM_457_SHA256}"
+  get_457_file /bin "${SYSROOT_457}/bin" ld "${LD_457_SHA256}"
   cp "${SYSROOT_457}/lib/libc.a" "${SYSROOT_457}/usr/lib/libm.a" \
     "${SYSROOT_457}/cross/"
   index_libc "${SYSROOT_457}/cross/libc.a"

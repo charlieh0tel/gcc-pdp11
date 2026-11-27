@@ -193,6 +193,8 @@ Fallback image source: the user's image build scripts.
   as `gcc457.hello.0410` and `gcc457.hello.0411`.
 - `build.sh` builds this with stages `sysroot_457` and `hello_457`, as
   `hello457.0410` and `hello457.0411`.
+- Stage `sysroot_457` copies the four native files from `PDP11_457_DIR` if set, or
+  else fetches them from `PDP11_HOST`, and checks their SHA-256 either way.
 
 ## ABI test
 
