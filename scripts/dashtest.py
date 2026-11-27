@@ -4,16 +4,15 @@ dashtest.py HOST DIRECTORY
     Start the uploaded dash in DIRECTORY, type commands at its prompt, and check
     the results. Then run a job in the background, bring it to the foreground,
     stop it with control-Z, continue it in the background, and kill it. The password comes from the PDP11_PASSWORD environment variable,
-    and the account from PDP11_USER (default ch).
+    and the account from PDP11_USER.
 """
 
 import argparse
-import os
 import re
 import sys
 
 from guest import GuestError
-from remote import DEFAULT_USER, PROMPT, Telnet
+from remote import PROMPT, MissingCredentials, Telnet, credentials
 
 DASH_PROMPT = rb"\$ $"
 CONTROL_D = b"\x04"
@@ -72,8 +71,11 @@ def main() -> None:
     parser.add_argument("host")
     parser.add_argument("directory")
     args = parser.parse_args()
-    user = os.environ.get("PDP11_USER", DEFAULT_USER)
-    session = Telnet(args.host, user, os.environ["PDP11_PASSWORD"])
+    try:
+        user, password = credentials()
+    except MissingCredentials as error:
+        sys.exit(f"dashtest: {error}")
+    session = Telnet(args.host, user, password)
     session.run(f"cd {args.directory}")
     try:
         run_commands(session)

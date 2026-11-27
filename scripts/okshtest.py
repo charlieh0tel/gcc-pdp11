@@ -5,16 +5,15 @@ okshtest.py HOST DIRECTORY
     then run a job in the background, bring it to the foreground, start
     another, stop it with control-Z, continue it in the background, and kill it.
     The password comes from the PDP11_PASSWORD environment variable, and the
-    account from PDP11_USER (default ch).
+    account from PDP11_USER.
 """
 
 import argparse
-import os
 import sys
 
 from dashtest import check_step
 from guest import GuestError
-from remote import DEFAULT_USER, PROMPT, Telnet
+from remote import PROMPT, MissingCredentials, Telnet, credentials
 
 # The default PS1 is the host name and "$ ".
 OKSH_PROMPT = rb"\$ $"
@@ -78,8 +77,11 @@ def main() -> None:
     parser.add_argument("host")
     parser.add_argument("directory")
     args = parser.parse_args()
-    user = os.environ.get("PDP11_USER", DEFAULT_USER)
-    session = Telnet(args.host, user, os.environ["PDP11_PASSWORD"])
+    try:
+        user, password = credentials()
+    except MissingCredentials as error:
+        sys.exit(f"okshtest: {error}")
+    session = Telnet(args.host, user, password)
     session.run(f"cd {args.directory}")
     try:
         run_steps(session)

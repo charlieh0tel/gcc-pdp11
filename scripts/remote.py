@@ -1,8 +1,8 @@
 """Transfer files to and run programs on a running 2.11BSD machine.
 
 Telnet and FTP only. This never boots, shuts down, or checks filesystems.
-The password comes from the PDP11_PASSWORD environment variable, and the
-account from PDP11_USER (default ch).
+The account comes from the PDP11_USER environment variable, and the password
+from PDP11_PASSWORD.
 
 put HOST DIRECTORY FILE[=REMOTE_NAME]...
     Upload in binary mode, creating DIRECTORY if it does not exist.
@@ -37,7 +37,9 @@ END_COMMAND = "; echo @@E''ND@@"
 END_MARKER = rb"@@END@@\r?\n"
 # The end of a shell prompt, such as "[pdp1183] % ", at the end of the output.
 PROMPT = rb"[%$#] $"
-DEFAULT_USER = "ch"
+# Environment variables that hold the account and its password.
+USER_VARIABLE = "PDP11_USER"
+PASSWORD_VARIABLE = "PDP11_PASSWORD"
 # Seconds to let negotiation and terminal mode changes settle before typing.
 SETTLE_SECONDS = 3
 SHELL_START_SECONDS = 5
@@ -84,6 +86,22 @@ def last_output_line(output: bytes) -> str:
     if index is None or index == 0:
         raise GuestError(f"no exit status in {output!r}")
     return lines[index - 1]
+
+
+class MissingCredentials(Exception):
+    """PDP11_USER or PDP11_PASSWORD is not set."""
+
+
+def credentials(environment: dict[str, str] | None = None) -> tuple[str, str]:
+    """Return (user, password) from the environment, or raise MissingCredentials."""
+    if environment is None:
+        environment = dict(os.environ)
+    missing = [
+        name for name in (USER_VARIABLE, PASSWORD_VARIABLE) if not environment.get(name)
+    ]
+    if missing:
+        raise MissingCredentials(f"{' and '.join(missing)} not set")
+    return environment[USER_VARIABLE], environment[PASSWORD_VARIABLE]
 
 
 class SessionClosed(GuestError):
@@ -270,11 +288,11 @@ def main() -> int:
     run_parser.add_argument("files", nargs="+")
     args = parser.parse_args()
 
-    password = os.environ.get("PDP11_PASSWORD")
-    if password is None:
-        print("remote.py: PDP11_PASSWORD is not set", file=sys.stderr)
+    try:
+        user, password = credentials()
+    except MissingCredentials as error:
+        print(f"remote.py: {error}", file=sys.stderr)
         return 2
-    user = os.environ.get("PDP11_USER", DEFAULT_USER)
 
     try:
         if args.command == "put":

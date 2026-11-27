@@ -23,7 +23,7 @@ import types
 from typing import Protocol
 
 from guest import GuestError
-from remote import DEFAULT_USER, SessionClosed, Telnet, ftp_login
+from remote import MissingCredentials, SessionClosed, Telnet, credentials, ftp_login
 
 # Each test program gets its own file on the machine, named with this prefix and
 # a serial number, so that no test overwrites a file that was just executed.
@@ -187,12 +187,12 @@ def main() -> int:
         run_through_server(args.socket, args.file)
         return 0
 
-    password = os.environ.get("PDP11_PASSWORD")
-    if password is None:
-        print("testserver: PDP11_PASSWORD is not set", file=sys.stderr)
+    try:
+        user, password = credentials()
+    except MissingCredentials as error:
+        print(f"testserver: {error}", file=sys.stderr)
         return 2
     signal.signal(signal.SIGTERM, stop_on_signal)
-    user = os.environ.get("PDP11_USER", DEFAULT_USER)
     serve(Machine(args.host, user, password, args.directory), args.socket)
     return 0
 

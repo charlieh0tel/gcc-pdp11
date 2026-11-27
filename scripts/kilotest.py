@@ -3,7 +3,7 @@
 kilotest.py HOST DIRECTORY FILE...
     Upload each FILE, a kilo binary, and run the same editing session with it.
     The password comes from the PDP11_PASSWORD environment variable, and the
-    account from PDP11_USER (default ch).
+    account from PDP11_USER.
 """
 
 import argparse
@@ -13,7 +13,7 @@ import sys
 from collections.abc import Iterator
 
 from guest import GuestError
-from remote import DEFAULT_USER, END_COMMAND, Telnet, put
+from remote import END_COMMAND, MissingCredentials, Telnet, credentials, put
 
 CURSOR_QUERY = rb"\x1b\[6n"
 SCREEN_ROWS = 24
@@ -113,8 +113,10 @@ def main() -> None:
     parser.add_argument("directory")
     parser.add_argument("files", nargs="+")
     args = parser.parse_args()
-    user = os.environ.get("PDP11_USER", DEFAULT_USER)
-    password = os.environ["PDP11_PASSWORD"]
+    try:
+        user, password = credentials()
+    except MissingCredentials as error:
+        sys.exit(f"kilotest: {error}")
     put(args.host, user, password, args.directory, args.files)
     session = Telnet(args.host, user, password)
     session.run(f"cd {args.directory}")

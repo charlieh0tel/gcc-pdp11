@@ -38,15 +38,19 @@ GCC, apout, the 2.11BSD kit image, the patch level 447 sysroot, hello, and hello
 under apout and SIMH. `./build.sh STAGE...` always runs the named stages.
 `PDP11_ROOT` sets the output directory.
 
-Stages that use a real machine run only when named. They read:
+Stages that use a real machine run only when named. They read these, with no
+defaults except `PDP11_REMOTE_DIR`:
 
-| Variable           | Meaning                                             |
-|--------------------|-----------------------------------------------------|
-| `PDP11_PASSWORD`   | Account password (required)                         |
-| `PDP11_USER`       | Account (default `ch`)                              |
-| `PDP11_HOST`       | Machine for fetching, native compiles, and tests    |
-| `PDP11_HOSTS`      | Machines that `run_hardware` uses                   |
+| Variable           | Meaning                                                    |
+|--------------------|------------------------------------------------------------|
+| `PDP11_USER`       | Account                                                    |
+| `PDP11_PASSWORD`   | Account password                                           |
+| `PDP11_HOST`       | Machine for fetching, native compiles, and tests           |
+| `PDP11_HOSTS`      | Machines that `run_hardware` uses                          |
 | `PDP11_REMOTE_DIR` | Directory in the account's home (default `tmp-YYYY-MM-DD`) |
+
+`env.shfrag` in the repository root is ignored by git, for local settings:
+`. ./env.shfrag`. Keep the password out of it.
 
 Stage `sysroot_457` fetches `crt0.o`, `libc.a`, `libm.a`, and `/bin/ld` from
 `PDP11_HOST` and checks their SHA-256. It also needs

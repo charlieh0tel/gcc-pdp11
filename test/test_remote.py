@@ -14,6 +14,8 @@ from remote import (
     SUPPRESS_GO_AHEAD,
     WILL,
     WONT,
+    MissingCredentials,
+    credentials,
     last_output_line,
     negotiation_reply,
     split_remote_name,
@@ -79,3 +81,24 @@ def test_prompt_matches_shell_prompt_at_end() -> None:
 
 def test_prompt_ignores_login_banner() -> None:
     assert not re.search(PROMPT, b"Last login: Fri\r\n2.11 BSD UNIX\r\n")
+
+
+def test_credentials_returns_user_and_password() -> None:
+    environment = {"PDP11_USER": "user", "PDP11_PASSWORD": "secret"}
+    assert credentials(environment) == ("user", "secret")
+
+
+@pytest.mark.parametrize(
+    ("environment", "message"),
+    [
+        ({"PDP11_PASSWORD": "secret"}, "PDP11_USER not set"),
+        ({"PDP11_USER": "user"}, "PDP11_PASSWORD not set"),
+        ({}, "PDP11_USER and PDP11_PASSWORD not set"),
+        ({"PDP11_USER": "", "PDP11_PASSWORD": "secret"}, "PDP11_USER not set"),
+    ],
+)
+def test_credentials_names_missing_variables(
+    environment: dict[str, str], message: str
+) -> None:
+    with pytest.raises(MissingCredentials, match=message):
+        credentials(environment)

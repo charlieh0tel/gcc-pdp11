@@ -11,15 +11,17 @@
 # Stages that use real machines run only when named, in this order:
 #   sysroot_457 hello_457 run_hardware abi_native abi_link abi_hardware
 #   abi_guest torture
-# They need PDP11_PASSWORD. Stage compat needs sysroot_457, and compat_test also
-# uses a real machine. Stages kilo, dash, oksh, and overlay_test need compat, and
-# kilo_test, dash_test, oksh_test, and overlay_test use a real machine. Stage
-# torture_simh runs the torture tests on SIMH instead, using the sysroot_457 files.
-# Stage dash_smoosh runs the smoosh shell tests with dash on SIMH. Optional
-# settings:
-#   PDP11_USER        account (default ch)
-#   PDP11_HOST        machine for fetching and native compiles
+# Stage compat needs sysroot_457, and compat_test also uses a real machine.
+# Stages kilo, dash, oksh, and overlay_test need compat, and kilo_test, dash_test,
+# oksh_test, and overlay_test use a real machine. Stage torture_simh runs the
+# torture tests on SIMH instead, using the sysroot_457 files. Stage dash_smoosh
+# runs the smoosh shell tests with dash on SIMH. Stages that use a real machine
+# need:
+#   PDP11_USER        account
+#   PDP11_PASSWORD    its password
+#   PDP11_HOST        machine for fetching, native compiles, and tests
 #   PDP11_HOSTS       machines that run_hardware uses
+# Optional:
 #   PDP11_REMOTE_DIR  directory in the account's home (default tmp-YYYY-MM-DD)
 #
 # Requires: gcc, g++, make, curl, patch, python3, and pdp11 (from the simh
@@ -38,8 +40,8 @@ readonly DL="${ROOT}/dl"
 readonly IMAGES="${ROOT}/images"
 readonly SYSROOT="${ROOT}/sysroot"
 readonly SYSROOT_457="${ROOT}/sysroot-457"
-readonly HARDWARE_HOST="${PDP11_HOST:-pdp1183.murgatroid.com}"
-readonly HARDWARE_HOSTS="${PDP11_HOSTS:-pdp1183.murgatroid.com pdp1153.murgatroid.com}"
+readonly HARDWARE_HOST="${PDP11_HOST:-}"
+readonly HARDWARE_HOSTS="${PDP11_HOSTS:-}"
 REMOTE_DIR="${PDP11_REMOTE_DIR:-tmp-$(date +%F)}"
 readonly REMOTE_DIR
 readonly TEST="${ROOT}/test"
@@ -270,7 +272,7 @@ link_native() {
     || die "${output}: magic ${actual}, expected ${magic}"
 }
 
-# Run scripts/remote.py, which reads PDP11_PASSWORD and PDP11_USER.
+# Run scripts/remote.py, which reads PDP11_USER and PDP11_PASSWORD.
 remote() {
   python3 "${REPO}/scripts/remote.py" "$@"
 }
@@ -759,6 +761,20 @@ stage_run_guest() {
     "${TEST}/hello.0410" "${TEST}/hello.0411"
 }
 
+# Fail before a stage runs if it uses a machine setting that is empty. A stage
+# uses a setting if its body names it.
+check_stage_settings() {
+  local -r stage="$1"
+  local body
+  body="$(declare -f "stage_${stage}")"
+  if [[ "${body}" =~ HARDWARE_HOST[^S] && -z "${HARDWARE_HOST}" ]]; then
+    die "stage ${stage} needs PDP11_HOST"
+  fi
+  if [[ "${body}" == *HARDWARE_HOSTS* && -z "${HARDWARE_HOSTS}" ]]; then
+    die "stage ${stage} needs PDP11_HOSTS"
+  fi
+}
+
 run_stage() {
   local -r stage="$1"
   echo "=== ${stage}"
@@ -772,6 +788,7 @@ main() {
   if (($# > 0)); then
     for stage in "$@"; do
       declare -F "stage_${stage}" >/dev/null || die "unknown stage: ${stage}"
+      check_stage_settings "${stage}"
     done
     for stage in "$@"; do
       run_stage "${stage}"
