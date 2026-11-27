@@ -17,7 +17,7 @@ hardware, SIMH, and apout.
 | `compat/`  | ISO and POSIX headers and `libcompat.a`                           |
 | `scripts/` | Overlay linker, telnet and FTP helper, SIMH console helper        |
 | `test/`    | C test programs, `harness/` test drivers, `unit/` pytest tests    |
-| `PLAN.md`  | Findings, patch descriptions, sizes, and test results             |
+| `docs/`    | Findings, patch descriptions, sizes, and test results             |
 
 `build.sh` creates `dl/`, `src/`, `build/`, `tools/`, `sysroot/`, `sysroot-457/`,
 and `images/`. Nothing is installed outside the repository.
@@ -93,7 +93,7 @@ tools/bin/pdp11-2bsd-ovld -o big *.o
 - Struct return is not compatible with native `cc` code.
 - A process holds at most about 300K of text, overlays, data, bss, and stack
   (kernel `MAXMEM`).
-- Details and open items: `PLAN.md`.
+- Details and open items: `docs/` and `ports/*/README.md`.
 
 ## Checks
 
