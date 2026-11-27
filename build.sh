@@ -146,7 +146,7 @@ stage_binutils() {
   mkdir -p "${SRC}" "${BUILD}/binutils"
   tar xf "${DL}/gnu/${BINUTILS}.tar.xz" -C "${SRC}"
   local patch_file
-  for patch_file in "${REPO}"/patches/"${BINUTILS}"-*.patch; do
+  for patch_file in "${REPO}"/patches/binutils/*.patch; do
     patch -d "${SRC}/${BINUTILS}" -p1 --quiet <"${patch_file}"
   done
   (
@@ -164,7 +164,7 @@ stage_gcc() {
   mkdir -p "${SRC}" "${BUILD}/gcc"
   tar xf "${DL}/gnu/${GCC}.tar.xz" -C "${SRC}"
   local patch_file
-  for patch_file in "${REPO}"/patches/"${GCC}"-*.patch; do
+  for patch_file in "${REPO}"/patches/gcc/*.patch; do
     patch -d "${SRC}/${GCC}" -p1 --quiet <"${patch_file}"
   done
   (
@@ -186,7 +186,7 @@ stage_apout() {
   rm -rf "${SRC:?}/apout"
   mkdir -p "${SRC}/apout" "${BUILD}"
   tar xzf "${DL}/apout/Apout-HEAD.tar.gz" -C "${SRC}/apout" --strip-components=1
-  patch -d "${SRC}/apout" -p1 --quiet <"${REPO}/patches/apout-max-args.patch"
+  patch -d "${SRC}/apout" -p1 --quiet <"${REPO}/patches/apout/max-args.patch"
   make -C "${SRC}/apout" -j"${JOBS}" >"${BUILD}/apout.log" 2>&1 \
     || die "apout failed: ${BUILD}/apout.log"
 }
