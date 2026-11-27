@@ -8,14 +8,15 @@ hardware, SIMH, and apout.
 
 ## Contents
 
-| Path       | Contents                                                        |
-|------------|-----------------------------------------------------------------|
-| `build.sh` | Every build and test stage                                      |
-| `patches/` | binutils, GCC, apout, and program patches                       |
-| `compat/`  | ISO and POSIX headers and `libcompat.a`                         |
-| `scripts/` | Overlay linker, telnet and FTP helpers, SIMH and test drivers   |
-| `test/`    | C test programs, shell test scripts, and Python unit tests      |
-| `PLAN.md`  | Findings, patch descriptions, sizes, and test results           |
+| Path       | Contents                                                          |
+|------------|-------------------------------------------------------------------|
+| `build.sh` | Every build and test stage                                        |
+| `patches/` | binutils, GCC, and apout patches                                  |
+| `ports/`   | Patches, headers, and test scripts for `kilo`, `dash`, and `oksh` |
+| `compat/`  | ISO and POSIX headers and `libcompat.a`                           |
+| `scripts/` | Overlay linker, telnet and FTP helpers, SIMH and test drivers     |
+| `test/`    | C test programs, shell test scripts, and Python unit tests        |
+| `PLAN.md`  | Findings, patch descriptions, sizes, and test results             |
 
 `build.sh` creates `dl/`, `src/`, `build/`, `tools/`, `sysroot/`, `sysroot-457/`,
 and `images/`. Nothing is installed outside the repository.

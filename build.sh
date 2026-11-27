@@ -520,7 +520,7 @@ stage_kilo() {
   rm -rf "${SRC:?}/kilo" "${kilo_dir}"
   mkdir -p "${SRC}/kilo" "${kilo_dir}"
   tar xzf "${DL}/kilo/kilo-${KILO_COMMIT}.tar.gz" -C "${SRC}/kilo" --strip-components=1
-  patch -d "${SRC}/kilo" -p1 --quiet <"${REPO}/patches/kilo-2.11bsd.patch"
+  patch -d "${SRC}/kilo" -p1 --quiet <"${REPO}/ports/kilo/kilo.patch"
   for level in ${ABI_LEVELS}; do
     "${COMPAT_DRIVER}" "-${level}" -Wall -Wextra -Wno-char-subscripts \
       -Wno-unterminated-string-initialization -o "${kilo_dir}/kilo-${level}" \
@@ -544,13 +544,13 @@ stage_dash() {
   # dash with the printf builtin has more than 64K of text, so it is linked
   # with overlays.
   local -r common_flags="-Os -w -mcsv"
-  local -r small_flags="-include ${REPO}/patches/dash-2.11bsd.h -DHAVE_STRTOIMAX -DHAVE_STRTOUMAX"
+  local -r small_flags="-include ${REPO}/ports/dash/dash.h -DHAVE_STRTOIMAX -DHAVE_STRTOUMAX"
   fetch_file "http://gondor.apana.org.au/~herbert/dash/files/${DASH}.tar.gz" \
     "${DL}/dash/${DASH}.tar.gz" "${DASH_SHA256}"
   rm -rf "${SRC:?}/dash" "${dash_dir}" "${host_dir}"
   mkdir -p "${SRC}/dash" "${dash_dir}" "${host_dir}"
   tar xzf "${DL}/dash/${DASH}.tar.gz" -C "${SRC}/dash" --strip-components=1
-  patch -d "${SRC}/dash" -p1 --quiet <"${REPO}/patches/dash-2.11bsd.patch"
+  patch -d "${SRC}/dash" -p1 --quiet <"${REPO}/ports/dash/dash.patch"
   grep -E '^#define[[:space:]]+(SIG[A-Z0-9]+|NSIG)[[:space:]]' \
     "${SYSROOT_457}/sys/h/signal.h" | grep -vE 'SIG_|SIGSTKSZ|MINSIG' \
     >"${host_dir}/signal.h"
@@ -592,7 +592,7 @@ stage_overlay_test() {
 }
 
 # Build oksh with emacs line editing, linked with overlays. configure
-# runs a test program, so it is skipped, and the patch's pconfig.h replaces its own.
+# runs a test program, so it is skipped, and ports/oksh/pconfig.h replaces its own.
 stage_oksh() {
   local -r oksh_dir="${BUILD}/oksh"
   fetch_file "https://github.com/ibara/oksh/releases/download/${OKSH}/${OKSH}.tar.gz" \
@@ -600,18 +600,18 @@ stage_oksh() {
   rm -rf "${oksh_dir}"
   mkdir -p "${oksh_dir}"
   tar xzf "${DL}/oksh/${OKSH}.tar.gz" -C "${oksh_dir}" --strip-components=1
-  patch -d "${oksh_dir}" -p1 --quiet <"${REPO}/patches/oksh-2.11bsd.patch"
+  patch -d "${oksh_dir}" -p1 --quiet <"${REPO}/ports/oksh/oksh.patch"
   (
     cd "${oksh_dir}"
     CC="${COMPAT_DRIVER}" CFLAGS="-Os -w -mcsv -DSMALL" ./configure --no-thanks
-    cp "${REPO}/patches/oksh-2.11bsd-pconfig.h" pconfig.h
+    cp "${REPO}/ports/oksh/pconfig.h" pconfig.h
     make -j"${JOBS}" CCLD="${OVERLAY_DRIVER} --verbose"
   ) >"${BUILD}/oksh.log" 2>&1 || die "oksh failed: ${BUILD}/oksh.log"
 }
 
 stage_oksh_test() {
   remote put "${HARDWARE_HOST}" "${REMOTE_DIR}" "${BUILD}/oksh/oksh" \
-    "${REPO}/test/oksh/oksh_test.sh"
+    "${REPO}/ports/oksh/oksh_test.sh"
   remote sh "${HARDWARE_HOST}" "${REMOTE_DIR}" "chmod 755 oksh" \
     "./oksh oksh_test.sh" | grep -a '^oksh: ok' \
     || die "oksh test failed on ${HARDWARE_HOST}"
@@ -620,7 +620,7 @@ stage_oksh_test() {
 
 stage_dash_test() {
   remote put "${HARDWARE_HOST}" "${REMOTE_DIR}" "${BUILD}/dash/src/dash" \
-    "${REPO}/test/dash/dash_test.sh"
+    "${REPO}/ports/dash/dash_test.sh"
   remote sh "${HARDWARE_HOST}" "${REMOTE_DIR}" "chmod 755 dash" \
     "./dash dash_test.sh" | grep -a '^dash: ok' \
     || die "dash test failed on ${HARDWARE_HOST}"
@@ -643,7 +643,7 @@ stage_dash_smoosh() {
     --strip-components=2 "smoosh-${SMOOSH_COMMIT}/tests"
   cp "${BUILD}/dash/src/dash" "${bin_dir}/dash"
   "${COMPAT_DRIVER}" -Os -Wall -Wextra -o "${bin_dir}/timeout" \
-    "${REPO}/test/dash/timeout.c"
+    "${REPO}/ports/dash/timeout.c"
   for util in ${SMOOSH_UTILS}; do
     "${COMPAT_DRIVER}" -Os -w -o "${bin_dir}/${util}" "${suite}/util/${util}.c"
   done

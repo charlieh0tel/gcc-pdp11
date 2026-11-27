@@ -569,18 +569,18 @@ driver links 0411, or 0410 with `-Wl,-n`, in the order
 - Stage `compat_test`: `test/compat/compat_test.c` at `-O0`, `-O1`, `-O2`, and `-Os`, as
   0410 and 0411, on `PDP11_HOST`. Passes on `pdp1183` and `pdp1153`.
 - Stage `kilo` builds the `kilo` editor at commit `323d93b` with
-  `patches/kilo-2.11bsd.patch`. Stage `kilo_test` runs `scripts/kilotest.py`, which
+  `ports/kilo/kilo.patch`. Stage `kilo_test` runs `scripts/kilotest.py`, which
   creates and reopens a file through telnet at each level, and as 0410. The patch waits
   500 ms for the byte after `ESC` with `select`, because `read` ignores `VTIME`, and at
   100 ms a loaded 11/83 splits arrow keys. It also enters raw mode before asking the
   terminal for its size. `ws_col` is 0 unless set with `stty`, and the reply must not
   wait for a newline.
 - `kilo` at `-Os`, patched: text 19588 bytes, data 2626, bss 188.
-- Stage `dash` builds `dash` 0.5.13.5 with `patches/dash-2.11bsd.patch` and
-  `patches/dash-2.11bsd.h`, compiled with `-Os -mcsv` and linked with overlays by
+- Stage `dash` builds `dash` 0.5.13.5 with `ports/dash/dash.patch` and
+  `ports/dash/dash.h`, compiled with `-Os -mcsv` and linked with overlays by
   `pdp11-2bsd-ovld` as 0431: base text 47744 bytes, overlay window 15680 (`expand.o` and
   `parser.o`), a second overlay of 5840 (`jobs.o`), data 10806, bss 198. Stage
-  `dash_test` runs `test/dash/dash_test.sh` and an interactive session on a real
+  `dash_test` runs `ports/dash/dash_test.sh` and an interactive session on a real
   machine, which checks `jobs`, `fg`, control-Z, `bg`, and `kill %1`. Passes on
   `pdp1183` and `pdp1153`. Removed: `ulimit`, `~user`, mail checks, and fractions in
   `times`. Arithmetic is `long`, not 64 bits. The patch still lets
@@ -593,7 +593,7 @@ driver links 0411, or 0410 with `-Wl,-n`, in the order
   `tests` directory is unpacked, into `src/smoosh`; its `util/*.c` helpers are built
   for the guest. Each test runs as in the suite's `shell_tests.sh`: empty directory,
   `TEST_SHELL` and `TEST_UTIL` exported, stdin `/dev/null`, under
-  `test/dash/timeout.c` (30 s, own process group, no controlling terminal), as user
+  `ports/dash/timeout.c` (30 s, own process group, no controlling terminal), as user
   `ch` (uid 100, gid 10, as on `pdp1183`), which replaces `test` in the scratch
   image's `/etc/master.passwd`; `/sbin/mkpasswd -p` rebuilds `/etc/passwd`. A test
   passes if its status matches `.ec` (default 0) and stdout and stderr match `.out`
@@ -635,10 +635,10 @@ driver links 0411, or 0410 with `-Wl,-n`, in the order
   the results tar is checked by BSD `sum`.
 - Stage `oksh` builds `oksh` 7.9 (github.com/ibara/oksh release tarball, SHA-256
   `51b2d92515950c959dbf24f6fc33336db8c0526c2a50fee4ca598a18a6114a49`) with
-  `patches/oksh-2.11bsd.patch`, compiled with `-Os -mcsv -DSMALL` and emacs editing
+  `ports/oksh/oksh.patch`, compiled with `-Os -mcsv -DSMALL` and emacs editing
   only, linked with overlays by `pdp11-2bsd-ovld` as 0431: base text 48256 bytes, 8
   overlays, window 16320, data 18696, bss 2576, 187672 in all. `configure` runs a test
-  program, so it runs with `--no-thanks`, and `patches/oksh-2.11bsd-pconfig.h` replaces
+  program, so it runs with `--no-thanks`, and `ports/oksh/pconfig.h` replaces
   the `pconfig.h` it writes. Shell arithmetic is 64 bits.
 - The `oksh` patch: variable attributes (`tbl.flag`) go up to bit 24, so they, the
   `typeset` arguments, and `builtin_flag` are `long`. `LINE` is 512, not 4096: the
@@ -646,7 +646,7 @@ driver links 0411, or 0410 with `-Wl,-n`, in the order
   shell cannot `suspend`: there is no `getpgid` or `getsid` to check for an orphaned
   process group. The default `PATH` is fixed, with no `confstr`. vi editing is left
   out. The Makefile links with `CCLD`.
-- Stage `oksh_test` runs `test/oksh/oksh_test.sh` and `scripts/okshtest.py` on a real
+- Stage `oksh_test` runs `ports/oksh/oksh_test.sh` and `scripts/okshtest.py` on a real
   machine: emacs editing, history recall, `jobs`, `fg`, control-Z, `bg`, and
   `kill %1`. Passes on `pdp1183` and `pdp1153`.
 - `dash` generates its signal names with a tool run on the host. It must read native
