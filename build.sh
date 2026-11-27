@@ -48,6 +48,8 @@ readonly HARDWARE_HOSTS="${PDP11_HOSTS:-}"
 REMOTE_DIR="${PDP11_REMOTE_DIR:-tmp-$(date +%F)}"
 readonly REMOTE_DIR
 readonly TEST="${ROOT}/test"
+readonly HARNESS="${REPO}/test/harness"
+readonly HARNESS_PATH="${REPO}/scripts:${HARNESS}"
 JOBS="$(nproc)"
 readonly JOBS
 
@@ -278,6 +280,14 @@ link_native() {
 # Run scripts/remote.py, which reads PDP11_USER and PDP11_PASSWORD.
 remote() {
   python3 "${REPO}/scripts/remote.py" "$@"
+}
+
+# Run a test driver in test/harness, which imports modules from scripts and from
+# test/harness. Arguments: driver name without .py, its arguments...
+harness() {
+  local -r name="$1"
+  shift
+  PYTHONPATH="${HARNESS_PATH}" python3 "${HARNESS}/${name}.py" "$@"
 }
 
 # Copy a patch level 457 file from PDP11_457_DIR, or fetch it from PDP11_HOST, and
@@ -531,7 +541,7 @@ stage_kilo() {
 
 # Edit a file with each kilo binary in a telnet session on a real machine.
 stage_kilo_test() {
-  python3 "${REPO}/scripts/kilotest.py" "${HARDWARE_HOST}" "${REMOTE_DIR}" \
+  harness kilotest "${HARDWARE_HOST}" "${REMOTE_DIR}" \
     "${BUILD}"/kilo/kilo-*
 }
 
@@ -615,7 +625,7 @@ stage_oksh_test() {
   remote sh "${HARDWARE_HOST}" "${REMOTE_DIR}" "chmod 755 oksh" \
     "./oksh oksh_test.sh" | grep -a '^oksh: ok' \
     || die "oksh test failed on ${HARDWARE_HOST}"
-  python3 "${REPO}/scripts/okshtest.py" "${HARDWARE_HOST}" "${REMOTE_DIR}"
+  harness okshtest "${HARDWARE_HOST}" "${REMOTE_DIR}"
 }
 
 stage_dash_test() {
@@ -624,7 +634,7 @@ stage_dash_test() {
   remote sh "${HARDWARE_HOST}" "${REMOTE_DIR}" "chmod 755 dash" \
     "./dash dash_test.sh" | grep -a '^dash: ok' \
     || die "dash test failed on ${HARDWARE_HOST}"
-  python3 "${REPO}/scripts/dashtest.py" "${HARDWARE_HOST}" "${REMOTE_DIR}"
+  harness dashtest "${HARDWARE_HOST}" "${REMOTE_DIR}"
 }
 
 # Run the smoosh shell tests with dash on SIMH. Only the suite's tests directory is
@@ -648,7 +658,7 @@ stage_dash_smoosh() {
     "${COMPAT_DRIVER}" -Os -w -o "${bin_dir}/${util}" "${suite}/util/${util}.c"
   done
   make_simh_scratch "${BUILD}/dash-smoosh-simh"
-  python3 "${REPO}/scripts/smoosh.py" run "${BUILD}/dash-smoosh-simh" \
+  harness smoosh run "${BUILD}/dash-smoosh-simh" \
     "${suite}/shell" "${bin_dir}" "${results}"
 }
 
@@ -705,7 +715,8 @@ run_torture() {
       PDP11_TORTURE_CFLAGS="${board_cflags}" \
       PDP11_TORTURE_LDFLAGS="${board_ldflags}" \
       PDP11_TORTURE_LEVEL="-${level}" \
-      PDP11_TORTURE_SERVER="${REPO}/scripts/testserver.py" \
+      PDP11_TORTURE_SERVER="${HARNESS}/testserver.py" \
+      PYTHONPATH="${HARNESS_PATH}" \
       PDP11_TORTURE_SOCKET="${socket}" \
       make check-gcc RUNTESTFLAGS="--target_board=pdp11-2bsd ${tests}"
   ) >"${BUILD}/${name}.log" 2>&1 || status=$?
@@ -718,7 +729,7 @@ run_torture() {
 }
 
 stage_torture() {
-  run_torture torture python3 "${REPO}/scripts/testserver.py" serve \
+  run_torture torture harness testserver serve \
     "${HARDWARE_HOST}" "${REMOTE_DIR}"
 }
 
@@ -731,7 +742,7 @@ make_simh_scratch() {
   rm -rf "${image}"
   mkdir -p "${image}"
   cp "${IMAGES}/${DISK}" "${image}/${DISK}"
-  cp "${REPO}/scripts/simh-torture.ini" "${image}/simh.ini"
+  cp "${HARNESS}/simh-torture.ini" "${image}/simh.ini"
   dd if="${IMAGES}/${DISK}" of="${image}/transfer.dsk" bs=512 count=2 status=none
   truncate --reference="${IMAGES}/${DISK}" "${image}/transfer.dsk"
 }
@@ -740,7 +751,7 @@ make_simh_scratch() {
 stage_torture_simh() {
   local -r image="${BUILD}/torture-simh"
   make_simh_scratch "${image}"
-  run_torture torture-simh python3 "${REPO}/scripts/simhserver.py" serve \
+  run_torture torture-simh harness simhserver serve \
     "${image}"
 }
 

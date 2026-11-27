@@ -327,10 +327,10 @@ rebuild it on its own. Stage `gcc` builds from scratch.
   `test/dejagnu/pdp11-2bsd.exp`. Both stages use `build/gcc/gcc/xgcc` and share
   `build/gcc/gcc/testsuite`, so run one at a time in a build directory.
 - Stage `torture`: `PDP11_PASSWORD=... ./build.sh torture`, on `PDP11_HOST`.
-  `scripts/testserver.py` holds one FTP and one telnet session open, and tests run
+  `test/harness/testserver.py` holds one FTP and one telnet session open, and tests run
   under `/bin/sh`. Results: `build/torture-<level>.sum` and `.log`.
-- Stage `torture_simh`: `./build.sh torture_simh`, with `scripts/simhserver.py` and
-  `scripts/simh-torture.ini`, on a scratch copy of the patch level 447 kit image in
+- Stage `torture_simh`: `./build.sh torture_simh`, with `test/harness/simhserver.py` and
+  `test/harness/simh-torture.ini`, on a scratch copy of the patch level 447 kit image in
   `build/torture-simh`. Programs link against the patch level 457 libc. Programs
   reach the guest on a second disk, because simh 3.8.1 aborts when attaching
   Ethernet. Results: `build/torture-simh-<level>.sum` and `.log`.
@@ -569,7 +569,7 @@ driver links 0411, or 0410 with `-Wl,-n`, in the order
 - Stage `compat_test`: `test/compat/compat_test.c` at `-O0`, `-O1`, `-O2`, and `-Os`, as
   0410 and 0411, on `PDP11_HOST`. Passes on `pdp1183` and `pdp1153`.
 - Stage `kilo` builds the `kilo` editor at commit `323d93b` with
-  `ports/kilo/kilo.patch`. Stage `kilo_test` runs `scripts/kilotest.py`, which
+  `ports/kilo/kilo.patch`. Stage `kilo_test` runs `test/harness/kilotest.py`, which
   creates and reopens a file through telnet at each level, and as 0410. The patch waits
   500 ms for the byte after `ESC` with `select`, because `read` ignores `VTIME`, and at
   100 ms a loaded 11/83 splits arrow keys. It also enters raw mode before asking the
@@ -587,7 +587,7 @@ driver links 0411, or 0410 with `-Wl,-n`, in the order
   `-DNO_PRINTF_BUILTIN` drop the `printf` builtin. With it, and without `-mcsv` and
   overlays, text is 64888 bytes.
 - Stage `dash_smoosh` runs the smoosh shell tests (`tests/shell`, 186 tests) with
-  `dash` on SIMH, with `scripts/smoosh.py`. Suite: github.com/mgree/smoosh commit
+  `dash` on SIMH, with `test/harness/smoosh.py`. Suite: github.com/mgree/smoosh commit
   `cc67dbe6a4953e51431997eac025b5e3f46c3d2d`, tarball SHA-256
   `3c666e8b986491728095232db41920d0f2b2d04bfa935b94077357a6755a20e0`. Only its
   `tests` directory is unpacked, into `src/smoosh`; its `util/*.c` helpers are built
@@ -646,7 +646,7 @@ driver links 0411, or 0410 with `-Wl,-n`, in the order
   shell cannot `suspend`: there is no `getpgid` or `getsid` to check for an orphaned
   process group. The default `PATH` is fixed, with no `confstr`. vi editing is left
   out. The Makefile links with `CCLD`.
-- Stage `oksh_test` runs `ports/oksh/oksh_test.sh` and `scripts/okshtest.py` on a real
+- Stage `oksh_test` runs `ports/oksh/oksh_test.sh` and `test/harness/okshtest.py` on a real
   machine: emacs editing, history recall, `jobs`, `fg`, control-Z, `bg`, and
   `kill %1`. Passes on `pdp1183` and `pdp1153`.
 - `dash` generates its signal names with a tool run on the host. It must read native

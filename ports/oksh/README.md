@@ -11,5 +11,5 @@
 - Stage `oksh`: `-Os -mcsv -DSMALL`, emacs editing only, linked with overlays by
   `pdp11-2bsd-ovld` as 0431: base text 48256 bytes, 8 overlays, window 16320, data
   18696, bss 2576, 187672 in all. Shell arithmetic is 64 bits.
-- Stage `oksh_test`: `oksh_test.sh` and `scripts/okshtest.py` (emacs editing,
+- Stage `oksh_test`: `oksh_test.sh` and `test/harness/okshtest.py` (emacs editing,
   history, `jobs`, `fg`, control-Z, `bg`, `kill %1`) on `PDP11_HOST`.

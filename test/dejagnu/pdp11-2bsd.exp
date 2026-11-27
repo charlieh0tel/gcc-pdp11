@@ -5,7 +5,7 @@
 #   PDP11_TORTURE_CFLAGS  header and library options
 #   PDP11_TORTURE_LDFLAGS extra objects and link options
 #   PDP11_TORTURE_LEVEL   optimization option, such as -O1
-#   PDP11_TORTURE_SERVER  path to scripts/testserver.py
+#   PDP11_TORTURE_SERVER  path to test/harness/testserver.py
 #   PDP11_TORTURE_SOCKET  socket of the running test server
 
 load_generic_config "unix"

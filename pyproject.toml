@@ -12,14 +12,14 @@ dev = ["mypy", "pytest", "ruff"]
 package = false
 
 [tool.pytest.ini_options]
-pythonpath = ["scripts"]
-testpaths = ["test"]
+pythonpath = ["scripts", "test/harness"]
+testpaths = ["test/unit"]
 
 [tool.mypy]
-files = ["scripts", "test/test_guest.py", "test/test_dashtest.py", "test/test_kilotest.py", "test/test_ovld.py", "test/test_remote.py", "test/test_simhserver.py", "test/test_smoosh.py", "test/test_testserver.py"]
-mypy_path = "scripts"
+files = ["scripts", "test/harness", "test/unit"]
+mypy_path = "scripts:test/harness"
 strict = true
 
 [tool.ruff]
-include = ["scripts/*.py", "test/*.py"]
-src = ["scripts"]
+include = ["scripts/*.py", "test/harness/*.py", "test/unit/*.py"]
+src = ["scripts", "test/harness"]
