@@ -10,9 +10,10 @@ hardware, SIMH, and apout.
 
 | Path       | Contents                                                          |
 |------------|-------------------------------------------------------------------|
-| `build.sh` | Every build and test stage                                        |
+| `build.sh` | Settings, shared helpers, and the stage runner                    |
+| `stages/`  | Toolchain, ABI, compat, and torture stages, sourced by `build.sh` |
 | `patches/` | binutils, GCC, and apout patches                                  |
-| `ports/`   | Patches, headers, and test scripts for `kilo`, `dash`, and `oksh` |
+| `ports/`   | `kilo`, `dash`, and `oksh`: patches, stages, and test scripts     |
 | `compat/`  | ISO and POSIX headers and `libcompat.a`                           |
 | `scripts/` | Overlay linker, telnet and FTP helper, SIMH console helper        |
 | `test/`    | C test programs, `harness/` test drivers, `unit/` pytest tests    |
@@ -97,7 +98,7 @@ tools/bin/pdp11-2bsd-ovld -o big *.o
 ## Checks
 
 ```
-shellcheck build.sh
+shellcheck -x build.sh
 uv run ruff format
 uv run ruff check
 uv run mypy

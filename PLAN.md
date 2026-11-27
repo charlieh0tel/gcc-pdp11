@@ -103,7 +103,7 @@ Fallback image source: the user's image build scripts.
 - `./build.sh STAGE...` always runs the named stages.
 - `PDP11_ROOT` sets the output directory.
 - Requires `pdp11` from the `simh` package.
-- Checks: `shellcheck build.sh`, `uv run ruff format`, `uv run ruff check`,
+- Checks: `shellcheck -x build.sh`, `uv run ruff format`, `uv run ruff check`,
   `uv run mypy`, `uv run pytest`.
 
 ## Findings
