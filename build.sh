@@ -47,7 +47,7 @@ readonly HARDWARE_HOST="${PDP11_HOST:-}"
 readonly HARDWARE_HOSTS="${PDP11_HOSTS:-}"
 REMOTE_DIR="${PDP11_REMOTE_DIR:-tmp-$(date +%F)}"
 readonly REMOTE_DIR
-readonly TEST="${ROOT}/test"
+readonly HELLO_DIR="${BUILD}/hello"
 readonly HARNESS="${REPO}/test/harness"
 readonly HARNESS_PATH="${REPO}/scripts:${HARNESS}"
 JOBS="$(nproc)"
@@ -250,14 +250,14 @@ stage_hello() {
   libgcc="$("${cc}" -print-libgcc-file-name)"
   local -r cflags=(-std=gnu89 -O1 -fno-builtin -nostdinc
     -isystem "${SYSROOT}/usr/include" -isystem "${gcc_include}")
-  mkdir -p "${TEST}"
+  mkdir -p "${HELLO_DIR}"
   for source in hello main_stub; do
-    "${cc}" "${cflags[@]}" -c "${REPO}/test/${source}.c" -o "${TEST}/${source}.o"
+    "${cc}" "${cflags[@]}" -c "${REPO}/test/${source}.c" -o "${HELLO_DIR}/${source}.o"
   done
-  link_native "${SYSROOT}" -n 0410 "${TEST}/hello.0410" \
-    "${TEST}/hello.o" "${TEST}/main_stub.o"
-  link_native "${SYSROOT}" -z 0411 "${TEST}/hello.0411" \
-    "${TEST}/hello.o" "${TEST}/main_stub.o"
+  link_native "${SYSROOT}" -n 0410 "${HELLO_DIR}/hello.0410" \
+    "${HELLO_DIR}/hello.o" "${HELLO_DIR}/main_stub.o"
+  link_native "${SYSROOT}" -z 0411 "${HELLO_DIR}/hello.0411" \
+    "${HELLO_DIR}/hello.o" "${HELLO_DIR}/main_stub.o"
 }
 
 # Link objects against a sysroot's crt0 and libc and check the a.out magic.
@@ -329,14 +329,14 @@ stage_hello_457() {
   local -r output_dir="${BUILD}/457"
   mkdir -p "${output_dir}"
   link_native "${SYSROOT_457}" -n 0410 "${output_dir}/hello457.0410" \
-    "${TEST}/hello.o" "${TEST}/main_stub.o"
+    "${HELLO_DIR}/hello.o" "${HELLO_DIR}/main_stub.o"
   link_native "${SYSROOT_457}" -z 0411 "${output_dir}/hello457.0411" \
-    "${TEST}/hello.o" "${TEST}/main_stub.o"
+    "${HELLO_DIR}/hello.o" "${HELLO_DIR}/main_stub.o"
 }
 
 # Upload hello, linked against both libc versions, and run it on each machine.
 stage_run_hardware() {
-  local -r files=("${TEST}/hello.0410" "${TEST}/hello.0411"
+  local -r files=("${HELLO_DIR}/hello.0410" "${HELLO_DIR}/hello.0411"
     "${BUILD}/457/hello457.0410" "${BUILD}/457/hello457.0411")
   local host
   for host in ${HARDWARE_HOSTS}; do
@@ -773,7 +773,7 @@ stage_abi_guest() {
 stage_run_apout() {
   local magic output
   for magic in 0410 0411; do
-    output="$(APOUT_ROOT="${SYSROOT}" "${SRC}/apout/apout" "${TEST}/hello.${magic}")" \
+    output="$(APOUT_ROOT="${SYSROOT}" "${SRC}/apout/apout" "${HELLO_DIR}/hello.${magic}")" \
       || die "hello.${magic}: nonzero exit under apout"
     [[ "${output}" == "${EXPECTED_OUTPUT}" ]] \
       || die "hello.${magic}: unexpected output under apout: ${output}"
@@ -784,7 +784,7 @@ stage_run_apout() {
 stage_run_guest() {
   command -v pdp11 >/dev/null || die "pdp11 not found: install simh"
   python3 -I "${REPO}/scripts/guest.py" run "${IMAGES}" "${EXPECTED_OUTPUT}" \
-    "${TEST}/hello.0410" "${TEST}/hello.0411"
+    "${HELLO_DIR}/hello.0410" "${HELLO_DIR}/hello.0411"
 }
 
 # Fail before a stage runs if it uses a machine setting that is empty. A stage

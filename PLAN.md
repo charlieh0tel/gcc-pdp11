@@ -21,11 +21,11 @@ native 2.11BSD `crt0.o` and `libc.a`, and run it under apout and then on a
 |------------|---------------------------------------------------|
 | `dl/`      | Downloaded tarballs, signatures, and the disk kit |
 | `src/`     | Unpacked binutils and GCC, cloned apout           |
-| `build/`   | Out-of-tree build directories                     |
+| `build/`   | Build directories and test outputs                |
 | `tools/`   | Install prefix for the cross toolchain            |
 | `sysroot/` | `lib/crt0.o`, `lib/libc.a`, `usr/include/`        |
 | `images/`  | Working copy of the 2.11BSD disk and SIMH config  |
-| `test/`    | `hello.c` and build outputs                       |
+| `test/`    | Test sources and drivers                          |
 
 ## Inputs
 

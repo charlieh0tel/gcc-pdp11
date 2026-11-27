@@ -4,9 +4,6 @@
 /src/
 /sysroot/
 /sysroot-457/
-/test/*.o
-/test/hello.0410
-/test/hello.0411
 /tools/
 /.claude/settings.local.json
 __pycache__/
