@@ -105,6 +105,9 @@ uv run mypy
 uv run pytest
 ```
 
+`.github/workflows/checks.yml` runs the same checks on GitHub. It does not build
+the toolchain or run any stage.
+
 ## License
 
 GPL-3.0-or-later. See `LICENSE`.
