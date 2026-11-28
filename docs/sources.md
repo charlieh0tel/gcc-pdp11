@@ -26,5 +26,6 @@
   `da1d88c55155c1009763b3d946cd3b719ebe8e7fcaa0d8bfecd3343965e5f58a` and
   `858b038dc000b331726f0b94fac64d5f6f5573df12bf37dde48c92655d12259a`. DEFAULT
   kernel, root with no password, accounts from the distribution only. Stage
-  `image` unpacks it to `images/disk.ra92`. Stages `torture_simh` and `dash_smoosh`
-  boot scratch copies on an 11/53 with `test/harness/simh-scratch.ini`.
+  `image` unpacks it to `images/disk.ra92`. Stages `run_guest`, `abi_guest`,
+  `torture_simh`, and `dash_smoosh` boot scratch copies on an 11/53 with
+  `test/harness/simh-scratch.ini`.

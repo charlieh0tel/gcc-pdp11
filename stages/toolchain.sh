@@ -191,7 +191,8 @@ stage_run_apout() {
 }
 
 stage_run_guest() {
-  command -v pdp11 >/dev/null || die "pdp11 not found: install simh"
-  python3 -I "${REPO}/scripts/guest.py" run "${IMAGES}" "${EXPECTED_OUTPUT}" \
+  local -r image="${BUILD}/guest-simh"
+  make_simh_scratch "${image}"
+  python3 -I "${REPO}/scripts/guest.py" run "${image}" "${EXPECTED_OUTPUT}" \
     "${HELLO_DIR}/hello.0410" "${HELLO_DIR}/hello.0411"
 }

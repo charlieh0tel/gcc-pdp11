@@ -87,7 +87,8 @@ stage_abi_hardware() {
 # SIMH uploads go over the console, so this runs only the -O1 0410 builds and
 # the native baseline.
 stage_abi_guest() {
-  command -v pdp11 >/dev/null || die "pdp11 not found: install simh"
-  python3 -I "${REPO}/scripts/guest.py" run "${IMAGES}" "abi: ok" \
+  local -r image="${BUILD}/guest-simh"
+  make_simh_scratch "${image}"
+  python3 -I "${REPO}/scripts/guest.py" run "${image}" "abi: ok" \
     "${BUILD}"/abi/abi.*-O1.0410 "${BUILD}/abi/abi.native-native.0410"
 }
