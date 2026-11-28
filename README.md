@@ -101,12 +101,13 @@ tools/bin/pdp11-2bsd-ovld -o big *.o
 shellcheck -x build.sh
 uv run ruff format
 uv run ruff check
-uv run mypy
+uv run mypy --strict
+! git grep -n 'type: ignore' -- '*.py'
 uv run pytest
 ```
 
-`pyproject.toml` sets mypy to strict, with no `type: ignore` in the tree.
-`.github/workflows/checks.yml` runs the same checks on GitHub. It does not build
+`pyproject.toml` also sets mypy to strict. `.github/workflows/checks.yml` runs the
+same checks on GitHub. It does not build
 the toolchain or run any stage.
 
 ## License
