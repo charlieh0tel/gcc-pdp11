@@ -19,16 +19,6 @@ from testserver import TIMEOUT_STATUS, TRANSFER_STATUS
 DISK_BLOCKS = LABEL_BLOCKS + SLOT_COUNT * SLOT_BLOCKS
 
 
-class FakeConsole:
-    """Records whether the simulator was killed."""
-
-    def __init__(self) -> None:
-        self.killed = False
-
-    def kill(self) -> None:
-        self.killed = True
-
-
 class ScriptedMachine(SimhMachine):
     """A machine with no simulator, whose commands get queued replies."""
 
@@ -36,11 +26,15 @@ class ScriptedMachine(SimhMachine):
         self.commands: list[str] = []
         # Output of each command in turn; an exception is raised instead.
         self.replies: list[bytes | GuestError] = []
-        self.consoles: list[FakeConsole] = []
+        # "start" and "stop", in the order the simulator would get them.
+        self.events: list[str] = []
         super().__init__(image_dir)
 
     def _start(self) -> None:
-        self.consoles.append(FakeConsole())
+        self.events.append("start")
+
+    def stop(self) -> None:
+        self.events.append("stop")
 
     def _command(self, command: str, timeout: float = 0) -> bytes:
         self.commands.append(command)
@@ -53,9 +47,7 @@ class ScriptedMachine(SimhMachine):
 @pytest.fixture
 def machine(tmp_path: Path) -> ScriptedMachine:
     (tmp_path / TRANSFER_DISK).write_bytes(bytes(DISK_BLOCKS * BLOCK_BYTES))
-    result = ScriptedMachine(str(tmp_path))
-    result.console = result.consoles[0]  # type: ignore[assignment]
-    return result
+    return ScriptedMachine(str(tmp_path))
 
 
 def upload(machine: ScriptedMachine, tmp_path: Path, data: bytes) -> bytes:
@@ -124,7 +116,5 @@ def test_run_without_status_is_transfer_failure(machine: ScriptedMachine) -> Non
 
 def test_run_timeout_kills_and_restarts(machine: ScriptedMachine) -> None:
     machine.replies = [GuestError("no marker")]
-    old_console = machine.consoles[0]
     assert machine.run() == (b"", TIMEOUT_STATUS)
-    assert old_console.killed
-    assert len(machine.consoles) == 2
+    assert machine.events == ["start", "stop", "start"]

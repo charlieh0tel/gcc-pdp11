@@ -105,6 +105,7 @@ uv run mypy
 uv run pytest
 ```
 
+`pyproject.toml` sets mypy to strict, with no `type: ignore` in the tree.
 `.github/workflows/checks.yml` runs the same checks on GitHub. It does not build
 the toolchain or run any stage.
 

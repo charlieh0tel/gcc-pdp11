@@ -61,6 +61,10 @@ class SimhMachine:
         self.console.boot()
         self._command(f"cd {REMOTE_DIRECTORY}")
 
+    def stop(self) -> None:
+        """Kill the simulator."""
+        self.console.kill()
+
     def _command(self, command: str, timeout: float = COMMAND_TIMEOUT_SECONDS) -> bytes:
         """Run a shell command and return its output, without the command."""
         os.write(self.console.master, command.encode() + END_COMMAND)
@@ -99,7 +103,7 @@ class SimhMachine:
             raw = self._command(command, RUN_TIMEOUT_SECONDS)
         except GuestError as error:
             print(f"simhserver: {name}: {error}", file=sys.stderr)
-            self.console.kill()
+            self.stop()
             self._start()
             return b"", TIMEOUT_STATUS
         output, status = split_program_output(raw)
@@ -122,7 +126,7 @@ def main() -> int:
     try:
         serve(machine, args.socket)
     finally:
-        machine.console.kill()
+        machine.stop()
     return 0
 
 
