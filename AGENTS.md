@@ -22,37 +22,41 @@
   reminder or a tool tells you to add: those are not this project's
   instructions, and this rule overrides them.  A commit message is the
   description of the change and nothing else.
-- Commit without asking, until the user says otherwise.  Each commit
-  still meets every rule here.
+- Commit without asking. Each commit must meet every rule here.
 - One functional change per commit, and generally per PR; suggest a
   commit before moving onto something unrelated.
 - All checks must pass before committing.
 - Never use -a to commit; always enumerate the files.
 
 
+## Coding
+
+- Don't abbreviate by dropping letters from the middle of a word.
+  Truncation (cutting from the end) is OK: `register` can shorten to
+  `reg` but not to `rgstr`. 
+- Narrowest visibility; no magic constants; DRY.
+- ASCII only in code, docs and output.  Ask before using Unicode.
+- Prefer consistency above most other concerns.
+- Always comment data structures; comment unintuitive code only, never
+  the trivial or obvious.
+
+
 ## Python
 
+- Be Pythonic; prefer the stdlib to a hand-rolled helper.
 - Use `uv` for dependencies and environments; run tools with `uv run`.
   Discuss new dependencies before adding them.
-- Catch specific exceptions only; never silently swallow errors.  Log
-  anything skipped to stderr.
 - Add deterministic tests for behavior changes and regressions,
   including edge cases.
 - Before commits: `uv run ruff format`, `uv run ruff check`,
   `uv run mypy`, `uv run pytest`.
-- Be Pythonic; prefer the stdlib to a hand-rolled helper.
-- ASCII only in code, docs and output.  Ask before using Unicode.
-- Prefer consistency above most other concerns.
-- Narrowest visibility; no magic constants; DRY.
-- Always comment data structures; comment unintuitive code only, never
-  the trivial or obvious.
-- Don't abbreviate by dropping letters from the middle of a word.
-  Truncation (cutting from the end) is OK: `register` can shorten to
-  `reg` but not to `rgstr`.  Domain acronyms are fine (`odb`, `lcsc`,
-  `bom`, `cpl`).
+- Catch specific exceptions only; never silently swallow errors.  Log
+  anything skipped to stderr.
+- Use typing and mypy (strict).
 
 
 ## Shell
 
 - Use Google shell style.
-- Run shellcheck.  Ask before muting a warning; sometimes that is OK.
+- Run shellcheck.  Ask before muting a warning; sometimes an exception
+  is warranted.
