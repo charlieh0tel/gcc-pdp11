@@ -17,8 +17,9 @@
   means it could not be transferred or started.
 - Results with the first 16 patches, clean rebuild. On SIMH, all 17 patches give
   the same result for every test. Of 1692 test files, 117 report unsupported.
-  `pdp1183`, `pdp1153`, and SIMH on an 11/83 model give the same result for every
-  test at every level. Minutes are for both machines running at once:
+  `pdp1183`, `pdp1153`, and SIMH (11/53, patch level 457 image) give the same
+  result for every test at every level. Minutes are for both machines running at
+  once:
 
 | Level | Ran and passed | Failed at run time | Failed to compile | Internal errors | `.sum` pass/fail/unresolved | Minutes, hardware |
 |-------|----------------|--------------------|-------------------|-----------------|-----------------------------|-------------------|
