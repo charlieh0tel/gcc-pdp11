@@ -60,3 +60,15 @@
 - Use Google shell style.
 - Run shellcheck.  Ask before muting a warning; sometimes an exception
   is warranted.
+
+
+## Machines and scope
+
+- Work only in this repo.  Touch other repos only when the user
+  suggests it.
+- Real machines (`PDP11_HOSTS`): never boot, shut down, or fsck them,
+  and never touch the kernel.  Write only under `PDP11_REMOTE_DIR`;
+  read-only elsewhere.
+- Credentials come from the environment only (`PDP11_USER`,
+  `PDP11_PASSWORD`).  Never write them to a file, including
+  `env.shfrag`.
