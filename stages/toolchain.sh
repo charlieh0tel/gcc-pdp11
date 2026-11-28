@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# Stages that build the toolchain, pull the sysroots, and run hello. Sourced by
+# Stages that build the toolchain, unpack the sysroot, and run hello. Sourced by
 # build.sh.
 
 stage_fetch() {
@@ -9,8 +9,6 @@ stage_fetch() {
     "${DL}/gnu/${GCC}.tar.xz" "${GCC_SHA256}"
   fetch_file "https://github.com/DoctorWkt/Apout/archive/${APOUT_COMMIT}.tar.gz" \
     "${DL}/apout/Apout-HEAD.tar.gz" "${APOUT_SHA256}"
-  fetch_file "https://www.retro11.de/data/oc_w11/oskits/${KIT}" \
-    "${DL}/kit/${KIT}" "${KIT_SHA256}"
   fetch_file "${RELEASE_457_URL}/${SYSROOT_457_TAR}" "${DL}/pl457/${SYSROOT_457_TAR}" \
     "${SYSROOT_457_SHA256}"
   fetch_file "${RELEASE_457_URL}/${IMAGE_457_XZ}" "${DL}/pl457/${IMAGE_457_XZ}" \
@@ -69,27 +67,11 @@ stage_apout() {
     || die "apout failed: ${BUILD}/apout.log"
 }
 
-# Restore the working disks from the kit and the patch level 457 image, which
-# are never modified.
+# Unpack the patch level 457 image, which is never modified.
 stage_image() {
   mkdir -p "${IMAGES}"
   xz -dc "${DL}/pl457/${IMAGE_457_XZ}" >"${IMAGES}/${IMAGE_457}"
   cp "${DL}/pl457/${TEST_INI}" "${IMAGES}/${TEST_INI}"
-  tar xzf "${DL}/kit/${KIT}" -C "${IMAGES}"
-  hash_matches "${IMAGES}/${DISK}" "${DISK_SHA256}" \
-    || die "bad SHA-256: ${IMAGES}/${DISK}"
-  cp "${REPO}/scripts/simh.ini" "${IMAGES}/simh.ini"
-}
-
-stage_sysroot() {
-  local -r archive="${BUILD}/sysroot.tar.Z"
-  mkdir -p "${BUILD}"
-  command -v pdp11 >/dev/null || die "pdp11 not found: install simh"
-  python3 -I "${REPO}/scripts/guest.py" pull "${IMAGES}" "${archive}"
-  rm -rf "${SYSROOT:?}"
-  mkdir -p "${SYSROOT}"
-  gzip -dc "${archive}" | tar xf - -C "${SYSROOT}" --no-same-owner
-  chmod -R u+rwX "${SYSROOT}"
 }
 
 # Make an archive of native libc.a usable with GNU ld, which rescans an archive
@@ -105,13 +87,6 @@ index_libc() {
     | sed '1,/^fakcu\.o$/d')
   "${TOOLS}/bin/${TARGET}-ar" mb strout.o "${archive}" "${members[@]}"
   "${TOOLS}/bin/${TARGET}-ranlib" "${archive}"
-}
-
-# Index a copy of libc.a, leaving the native archive as pulled.
-stage_libc() {
-  mkdir -p "${SYSROOT}/cross"
-  cp "${SYSROOT}/lib/libc.a" "${SYSROOT}/cross/libc.a"
-  index_libc "${SYSROOT}/cross/libc.a"
 }
 
 # Check that objcopy preserves the relocations of a native object.
@@ -141,37 +116,27 @@ stage_hello() {
 
 # Unpack the patch level 457 sysroot, check its native crt0.o, libc.a, libm.a,
 # and ld, and index copies of the archives.
-stage_sysroot_457() {
-  rm -rf "${SYSROOT_457:?}"
-  mkdir -p "${SYSROOT_457}/cross"
-  tar xJf "${DL}/pl457/${SYSROOT_457_TAR}" -C "${SYSROOT_457}"
+stage_sysroot() {
+  rm -rf "${SYSROOT:?}"
+  mkdir -p "${SYSROOT}/cross"
+  tar xJf "${DL}/pl457/${SYSROOT_457_TAR}" -C "${SYSROOT}"
   local -r files=(lib/crt0.o lib/libc.a usr/lib/libm.a bin/ld)
   local -r hashes=("${CRT0_457_SHA256}" "${LIBC_457_SHA256}" "${LIBM_457_SHA256}"
     "${LD_457_SHA256}")
   local i
   for i in "${!files[@]}"; do
-    hash_matches "${SYSROOT_457}/${files[i]}" "${hashes[i]}" \
+    hash_matches "${SYSROOT}/${files[i]}" "${hashes[i]}" \
       || die "${files[i]} is not the expected patch level 457 file"
   done
-  cp "${SYSROOT_457}/lib/libc.a" "${SYSROOT_457}/usr/lib/libm.a" \
-    "${SYSROOT_457}/cross/"
-  index_libc "${SYSROOT_457}/cross/libc.a"
-  "${TOOLS}/bin/${TARGET}-ranlib" "${SYSROOT_457}/cross/libm.a"
+  cp "${SYSROOT}/lib/libc.a" "${SYSROOT}/usr/lib/libm.a" \
+    "${SYSROOT}/cross/"
+  index_libc "${SYSROOT}/cross/libc.a"
+  "${TOOLS}/bin/${TARGET}-ranlib" "${SYSROOT}/cross/libm.a"
 }
 
-stage_hello_457() {
-  local -r output_dir="${BUILD}/457"
-  mkdir -p "${output_dir}"
-  link_native "${SYSROOT_457}" -n 0410 "${output_dir}/hello457.0410" \
-    "${HELLO_DIR}/hello.o" "${HELLO_DIR}/main_stub.o"
-  link_native "${SYSROOT_457}" -z 0411 "${output_dir}/hello457.0411" \
-    "${HELLO_DIR}/hello.o" "${HELLO_DIR}/main_stub.o"
-}
-
-# Upload hello, linked against both libc versions, and run it on each machine.
+# Upload hello and run it on each machine.
 stage_run_hardware() {
-  local -r files=("${HELLO_DIR}/hello.0410" "${HELLO_DIR}/hello.0411"
-    "${BUILD}/457/hello457.0410" "${BUILD}/457/hello457.0411")
+  local -r files=("${HELLO_DIR}/hello.0410" "${HELLO_DIR}/hello.0411")
   local host
   for host in ${HARDWARE_HOSTS}; do
     remote put "${host}" "${REMOTE_DIR}" "${files[@]}"

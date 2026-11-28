@@ -32,8 +32,5 @@
   supplies an empty `__main`.
 - The native `stdio.h` does not declare `printf`, and native headers need
   `-std=gnu89` because they are not prototyped.
-- Default `tar ch` of `usr/include` follows symlinks into the kernel tree, so
-  `sysroot/usr/include` also holds kernel sources, and `usr/include/lonex` is a
-  dangling symlink on the guest.
-- `fsck -p` cannot check `/usr` without a scratch file. Use
-  `fsck -t /tmp/fsck.scr /dev/rxp0e`.
+- `fsck -p` cannot check `/usr` without a scratch file. `scripts/guest.py` runs
+  `fsck -p -t /tmp/fsck.scr`.

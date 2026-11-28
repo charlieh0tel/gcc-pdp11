@@ -1,7 +1,5 @@
-"""Transfer files to and from a 2.11BSD SIMH guest over its console.
+"""Run programs on a 2.11BSD SIMH guest, uploaded over its console.
 
-pull IMAGE_DIR OUTPUT_FILE
-    Write a compressed tar of the sysroot files, checked against guest `sum`.
 run IMAGE_DIR EXPECTED_OUTPUT FILE...
     Upload each file, check it against guest `sum`, run it, and check that it
     prints EXPECTED_OUTPUT and exits 0.
@@ -60,23 +58,6 @@ def uu_encode_lines(data: bytes) -> list[bytes]:
     ]
     lines.append(b"`")
     return lines
-
-
-def uu_decode_block(text: bytes) -> bytes:
-    """Decode the first begin/end uuencoded block found in console output."""
-    lines = text.replace(b"\r", b"").split(b"\n")
-    try:
-        start = next(i for i, line in enumerate(lines) if line.startswith(b"begin "))
-        end = next(i for i in range(start, len(lines)) if lines[i] == b"end")
-    except StopIteration:
-        raise GuestError("no complete uuencoded block") from None
-    decoded = bytearray()
-    for line in lines[start + 1 : end]:
-        count = (line[0] - 0x20) & 0o77 if line else 0
-        if count:
-            needed = (count + 2) // 3 * 4 + 1
-            decoded += binascii.a2b_uu(line[:needed].ljust(needed, b" "))
-    return bytes(decoded)
 
 
 class Console:
@@ -155,22 +136,6 @@ class Console:
             self.process.wait(timeout=15)
 
 
-def pull(console: Console, output_file: str) -> None:
-    """Save a compressed tar of crt0.o, libc.a, and /usr/include."""
-    console.run("cd /")
-    # The root filesystem is too small to hold this tar, so it goes on /usr.
-    console.run("tar chf /usr/s.tar lib/crt0.o lib/libc.a usr/include 2>&1")
-    console.run("/usr/ucb/compress -c /usr/s.tar > /usr/s.tar.Z", 1200)
-    expected = parse_sum(console.run("/usr/bin/sum /usr/s.tar.Z"))
-    data = uu_decode_block(console.run("/usr/bin/uuencode /usr/s.tar.Z s.tar.Z", 1200))
-    actual = bsd_sum(data)
-    if actual != expected:
-        raise GuestError(f"sum mismatch: guest {expected}, host {actual}")
-    with open(output_file, "wb") as output:
-        output.write(data)
-    console.run("rm -f /usr/s.tar /usr/s.tar.Z")
-
-
 def upload_and_run(console: Console, path: str, expected_output: str) -> bool:
     """Upload a binary, verify it, run it, and return whether it did as expected."""
     name = os.path.basename(path)
@@ -198,9 +163,6 @@ def upload_and_run(console: Console, path: str, expected_output: str) -> bool:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
-    pull_parser = commands.add_parser("pull")
-    pull_parser.add_argument("image_dir")
-    pull_parser.add_argument("output_file")
     run_parser = commands.add_parser("run")
     run_parser.add_argument("image_dir")
     run_parser.add_argument("expected_output")
@@ -211,12 +173,9 @@ def main() -> int:
     failures = 0
     try:
         console.boot()
-        if args.command == "pull":
-            pull(console, args.output_file)
-        else:
-            for path in args.files:
-                if not upload_and_run(console, path, args.expected_output):
-                    failures += 1
+        for path in args.files:
+            if not upload_and_run(console, path, args.expected_output):
+                failures += 1
         console.shutdown()
     except GuestError as error:
         print(f"guest.py: {error}", file=sys.stderr)

@@ -24,7 +24,7 @@ stage_dash() {
   tar xzf "${DL}/dash/${DASH}.tar.gz" -C "${SRC}/dash" --strip-components=1
   patch -d "${SRC}/dash" -p1 --quiet <"${REPO}/ports/dash/dash.patch"
   grep -E '^#define[[:space:]]+(SIG[A-Z0-9]+|NSIG)[[:space:]]' \
-    "${SYSROOT_457}/usr/include/sys/signal.h" | grep -vE 'SIG_|SIGSTKSZ|MINSIG' \
+    "${SYSROOT}/usr/include/sys/signal.h" | grep -vE 'SIG_|SIGSTKSZ|MINSIG' \
     >"${host_dir}/signal.h"
   (
     cd "${dash_dir}"

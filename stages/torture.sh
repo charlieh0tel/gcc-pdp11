@@ -25,15 +25,15 @@ run_torture() {
     board_cflags="-specs=${BUILD}/compat/2bsd.specs -nostdinc"
     board_cflags+=" -isystem ${REPO}/compat/include"
     board_cflags+=" -isystem $("${TOOLS}/bin/${TARGET}-gcc" -print-file-name=include)"
-    board_cflags+=" -idirafter ${SYSROOT_457}/usr/include"
+    board_cflags+=" -idirafter ${SYSROOT}/usr/include"
     board_ldflags=""
   fi
   if [[ -n "${PDP11_TORTURE_CSV:-}" ]]; then
     board_cflags+=" -mcsv"
   fi
   mkdir -p "${lib}"
-  cp "${SYSROOT_457}/lib/crt0.o" "${SYSROOT_457}/cross/libc.a" \
-    "${SYSROOT_457}/cross/libm.a" "${lib}/"
+  cp "${SYSROOT}/lib/crt0.o" "${SYSROOT}/cross/libc.a" \
+    "${SYSROOT}/cross/libm.a" "${lib}/"
   "${TOOLS}/bin/${TARGET}-gcc" -std=gnu89 -O1 -c "${REPO}/test/main_stub.c" \
     -o "${lib}/main_stub.o"
   rm -f "${socket}"
@@ -72,7 +72,7 @@ stage_torture() {
     "${HARDWARE_HOST}" "${REMOTE_DIR}"
 }
 
-# Run the same tests on SIMH, in a scratch copy of the kit image.
+# Run the same tests on SIMH, in a scratch copy of the patch level 457 image.
 stage_torture_simh() {
   local -r image="${BUILD}/torture-simh"
   make_simh_scratch "${image}"

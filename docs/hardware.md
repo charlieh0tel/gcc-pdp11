@@ -3,10 +3,11 @@
 ## pdp1183
 
 - 2.11BSD patch level 457, locally built kernel.
-- `crt0.o` is identical to the sysroot (sum 42896). `libc.a` differs: 233412
-  bytes, sum 49700, against 233788 bytes, sum 10297.
-- GCC `hello.0410` and `hello.0411`, linked against the patch level 447 sysroot,
-  print `hello, world` and exit 0. Guest `sum` values match the host.
+- `crt0.o` and `libc.a` are identical to the sysroot. Against patch level 447,
+  `crt0.o` is identical (sum 42896) and `libc.a` differs: 233412 bytes, sum 49700,
+  against 233788 bytes, sum 10297.
+- GCC `hello.0410` and `hello.0411` print `hello, world` and exit 0. Guest `sum`
+  values match the host.
 - Native `cc` `hello` builds as 0407, 0410 (`-n`), and 0411 (`-i`) print
   `hello, world` and exit 0, on the machine and under apout.
 - Assembly is in `test/pdp1183/`: `native.plain.s`, `native.opt.s`, `gcc.O1.s`.
@@ -35,12 +36,9 @@
 
 ## Patch level 457 libc
 
-- `sysroot-457/cross` holds the `ranlib` copies of `libc.a` and `libm.a`.
+- `sysroot/cross` holds the `ranlib` copies of `libc.a` and `libm.a`.
 - Same 346 member names as patch level 447. `crt0.o` is identical.
 - `objcopy` round trip with the patched BFD: 0 of 347 objects have changed
   relocations.
-- GCC hello linked against it prints `hello, world` and exits 0 under apout and on
-  both machines, as 0410 and 0411. Built in `build/457`, installed on the machines
-  as `gcc457.hello.0410` and `gcc457.hello.0411`.
-- `build.sh` builds this with stages `sysroot_457` and `hello_457`, as
-  `hello457.0410` and `hello457.0411`.
+- GCC hello linked against it prints `hello, world` and exits 0 under apout, on
+  SIMH, and on both machines, as 0410 and 0411.

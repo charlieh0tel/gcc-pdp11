@@ -11,12 +11,12 @@
 # Stages are defined in stages/*.sh and ports/*/stages.sh, which this sources.
 #
 # Stages that use real machines run only when named, in this order:
-#   hello_457 run_hardware abi_native abi_link abi_hardware
+#   run_hardware abi_native abi_link abi_hardware
 #   abi_guest torture
-# Stage compat needs sysroot_457, and compat_test also uses a real machine.
+# Stage compat_test uses a real machine.
 # Stages kilo, dash, oksh, and overlay_test need compat, and kilo_test, dash_test,
 # oksh_test, and overlay_test use a real machine. Stage torture_simh runs the
-# torture tests on SIMH instead, using the sysroot_457 files. Stage dash_smoosh
+# torture tests on SIMH instead. Stage dash_smoosh
 # runs the smoosh shell tests with dash on SIMH. Stages that use a real machine
 # need:
 #   PDP11_USER        account
@@ -41,7 +41,6 @@ readonly BUILD="${ROOT}/build"
 readonly DL="${ROOT}/dl"
 readonly IMAGES="${ROOT}/images"
 readonly SYSROOT="${ROOT}/sysroot"
-readonly SYSROOT_457="${ROOT}/sysroot-457"
 readonly HARDWARE_HOST="${PDP11_HOST:-}"
 readonly HARDWARE_HOSTS="${PDP11_HOSTS:-}"
 REMOTE_DIR="${PDP11_REMOTE_DIR:-tmp-$(date +%F)}"
@@ -61,10 +60,6 @@ readonly GCC="gcc-16.2.0"
 readonly GCC_SHA256="e6738e29597f733270731aa90600f37ffdc045079dfc27ec7e8192cc81085c3e"
 readonly APOUT_COMMIT="e469976542b1e28c90a504c69bdf0bc0704764ef"
 readonly APOUT_SHA256="489bc06dbb31163b5123033bebc0c071047194fddcbb37303d8e721a8961b6e3"
-readonly KIT="211bsd_rpset.tgz"
-readonly KIT_SHA256="91737bebeb6c3c909b3b09b94741bf5b6d3042976902100d3a7d60511eb2f6f7"
-readonly DISK="211bsd_rp.dsk"
-readonly DISK_SHA256="570ef17586bc1ee6ac72a752db9eea4f8aa944a59d4b03869c3bf71178a158d5"
 readonly CRT0_457_SHA256="adc38ddc43a2b923aa7bc95debb5d499f94b5353a2ef358df567baa4437276aa"
 readonly LIBC_457_SHA256="cb09eb8a24c96dc43de6e5506cacb56635d6f59fc95cf5d24140e57d954705c6"
 readonly LIBM_457_SHA256="7a074b2a8702adf0f4f055a614134ceae2c5881ddf5def2d130358141ecd7e4f"
@@ -85,8 +80,8 @@ readonly COMPAT_DRIVER="${TOOLS}/bin/pdp11-2bsd-cc"
 # Links overlay programs (scripts/ovld.py) with COMPAT_DRIVER and the native ld.
 readonly OVERLAY_DRIVER="${TOOLS}/bin/pdp11-2bsd-ovld"
 
-readonly ALL_STAGES=(fetch binutils gcc apout image sysroot sysroot_457 check_bfd
-  libc hello run_apout run_guest)
+readonly ALL_STAGES=(fetch binutils gcc apout image sysroot check_bfd hello
+  run_apout run_guest)
 readonly EXPECTED_OUTPUT="hello, world"
 readonly ABI_LEVELS="O0 O1 O2 Os"
 
@@ -149,9 +144,8 @@ harness() {
   PYTHONPATH="${HARNESS_PATH}" python3 "${HARNESS}/${name}.py" "$@"
 }
 
-# Make a scratch copy of the kit image in a directory, with a second disk for
-# transfers. The driver refuses a drive with no label, so the transfer disk starts
-# with the first blocks of the system disk.
+# Make a scratch copy of the patch level 457 image in a directory, with an empty
+# second disk for transfers.
 make_simh_scratch() {
   local -r image="$1"
   command -v pdp11 >/dev/null || die "pdp11 not found: install simh"

@@ -1,7 +1,7 @@
 # Compat headers and library
 
 `compat/include` has ISO and POSIX headers, and `compat/lib` has the add-on library
-`libcompat.a`. Stage `compat` builds them after `sysroot_457`, and writes the driver
+`libcompat.a`. Stage `compat` builds them after `sysroot`, and writes the driver
 `tools/bin/pdp11-2bsd-cc`. C23 is the default, and all headers are prototyped. The
 driver links 0411, or 0410 with `-Wl,-n`, in the order
 `crt0.o objects -lcompat -lc -lgcc -lc -lcompat`. Not picolibc.

@@ -28,13 +28,13 @@ stage_compat() {
   mkdir -p "${compat_dir}"
   cat > "${specs}" << EOF
 *startfile:
-${SYSROOT_457}/lib/crt0.o
+${SYSROOT}/lib/crt0.o
 
 *endfile:
 
 
 *link:
--z -L${compat_dir} -L${SYSROOT_457}/cross
+-z -L${compat_dir} -L${SYSROOT}/cross
 
 *link_gcc_c_sequence:
 -lcompat -lc -lgcc -lc -lcompat
@@ -42,13 +42,13 @@ EOF
   cat > "${COMPAT_DRIVER}" << EOF
 #!/bin/sh
 exec "${cc}" -specs="${specs}" -nostdinc -isystem "${REPO}/compat/include" \
-  -isystem "${gcc_include}" -idirafter "${SYSROOT_457}/usr/include" "\$@"
+  -isystem "${gcc_include}" -idirafter "${SYSROOT}/usr/include" "\$@"
 EOF
   cat > "${OVERLAY_DRIVER}" << EOF
 #!/bin/sh
 exec python3 -I "${REPO}/scripts/ovld.py" --cc "${COMPAT_DRIVER}" \
-  --apout "${SRC}/apout/apout" --ld "${SYSROOT_457}/bin/ld" \
-  --system-library "${compat_dir}" --system-library "${SYSROOT_457}/cross" \
+  --apout "${SRC}/apout/apout" --ld "${SYSROOT}/bin/ld" \
+  --system-library "${compat_dir}" --system-library "${SYSROOT}/cross" \
   --system-library "$(dirname "$("${cc}" -print-libgcc-file-name)")" "\$@"
 EOF
   chmod +x "${COMPAT_DRIVER}" "${OVERLAY_DRIVER}"
@@ -68,13 +68,13 @@ EOF
   # startup file, and libraries are left to the command line, as before.
   cat > "$(dirname "$("${cc}" -print-libgcc-file-name)")/specs" << EOF
 *cpp:
-+ %{!nostdinc:-nostdinc -isystem ${REPO}/compat/include -isystem ${gcc_include} -idirafter ${SYSROOT_457}/usr/include}
++ %{!nostdinc:-nostdinc -isystem ${REPO}/compat/include -isystem ${gcc_include} -idirafter ${SYSROOT}/usr/include}
 
 *startfile:
-%{nostdinc:%{!shared:%{pg:gcrt0%O%s}%{!pg:%{p:mcrt0%O%s}%{!p:crt0%O%s}}}} %{!nostdinc:${SYSROOT_457}/lib/crt0.o}
+%{nostdinc:%{!shared:%{pg:gcrt0%O%s}%{!pg:%{p:mcrt0%O%s}%{!p:crt0%O%s}}}} %{!nostdinc:${SYSROOT}/lib/crt0.o}
 
 *link:
-+ %{!nostdinc:-z -L${compat_dir} -L${SYSROOT_457}/cross}
++ %{!nostdinc:-z -L${compat_dir} -L${SYSROOT}/cross}
 
 *link_gcc_c_sequence:
 %{nostdinc:%G %{!nolibc:%L %G}} %{!nostdinc:-lcompat -lc -lgcc -lc -lcompat}

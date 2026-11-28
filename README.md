@@ -19,8 +19,7 @@ hardware, SIMH, and apout.
 | `test/`    | C test programs, `harness/` test drivers, `unit/` pytest tests    |
 | `docs/`    | Findings, patch descriptions, sizes, and test results             |
 
-`build.sh` creates `dl/`, `src/`, `build/`, `tools/`, `sysroot/`, `sysroot-457/`,
-and `images/`. Nothing is installed outside the repository.
+`build.sh` creates `dl/`, `src/`, `build/`, `tools/`, `sysroot/`, and `images/`. Nothing is installed outside the repository.
 
 ## Requirements
 
@@ -34,8 +33,8 @@ and `images/`. Nothing is installed outside the repository.
 ```
 
 With no arguments, `build.sh` runs the stages not yet completed: fetch, binutils,
-GCC, apout, the 2.11BSD images, the patch level 447 and 457 sysroots, hello,
-and hello under apout and SIMH. `./build.sh STAGE...` always runs the named stages.
+GCC, apout, the patch level 457 image and sysroot, hello, and hello under apout
+and SIMH. `./build.sh STAGE...` always runs the named stages.
 `PDP11_ROOT` sets the output directory.
 
 Stages that use a real machine run only when named. They read these, with no
@@ -52,7 +51,7 @@ defaults except `PDP11_REMOTE_DIR`:
 `env.shfrag` in the repository root is ignored by git, for local settings:
 `. ./env.shfrag`. Keep the password out of it.
 
-Stage `sysroot_457` unpacks the patch level 457 sysroot (`crt0.o`, `libc.a`,
+Stage `sysroot` unpacks the patch level 457 sysroot (`crt0.o`, `libc.a`,
 `libm.a`, `/bin/ld`, and the headers) from the `pdp11_stuff` release in
 `docs/sources.md`, and checks the SHA-256 of the four binaries. Stage `compat`
 and everything built on it need it.

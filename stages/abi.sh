@@ -73,7 +73,7 @@ link_abi() {
   local -r flag="$2"
   local -r magic="$3"
   shift 3
-  link_native "${SYSROOT_457}" "${flag}" "${magic}" "${name}.${magic}" "$@" \
+  link_native "${SYSROOT}" "${flag}" "${magic}" "${name}.${magic}" "$@" \
     "${BUILD}/abi/main_stub.o"
 }
 
