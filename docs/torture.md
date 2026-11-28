@@ -7,8 +7,8 @@
   `test/harness/testserver.py` holds one FTP and one telnet session open, and tests run
   under `/bin/sh`. Results: `build/torture-<level>.sum` and `.log`.
 - Stage `torture_simh`: `./build.sh torture_simh`, with `test/harness/simhserver.py` and
-  `test/harness/simh-torture.ini`, on a scratch copy of the patch level 447 kit image in
-  `build/torture-simh`. Programs link against the patch level 457 libc. Programs
+  `test/harness/simh-scratch.ini`, on a scratch copy of the patch level 457 RA92 image
+  in `build/torture-simh`. Programs link against the patch level 457 libc. Programs
   reach the guest on a second disk, because simh 3.8.1 aborts when attaching
   Ethernet. Results: `build/torture-simh-<level>.sum` and `.log`.
 - `PDP11_TORTURE_TESTS` selects tests, such as `execute.exp=20000*`.

@@ -8,9 +8,8 @@ use `testserver.py exec`, as for a real machine.
 serve IMAGE_DIR SOCKET
     Boot the simulator in IMAGE_DIR and serve until killed. A program that does
     not finish costs a reboot, and IMAGE_DIR must be a scratch copy. The simulator
-    config attaches TRANSFER_DISK as the second drive. Its first two blocks are a
-    copy of the system disk's boot block and label, without which the driver
-    refuses the drive.
+    config attaches TRANSFER_DISK, with no label, as the second drive. The guest
+    uses it only past LABEL_BLOCKS, so it never writes the label sector.
 """
 
 import argparse
@@ -32,7 +31,7 @@ from testserver import (
 REMOTE_DIRECTORY = "/tmp"
 COMMAND_TIMEOUT_SECONDS = 60
 TRANSFER_DISK = "transfer.dsk"
-TRANSFER_DEVICE = "/dev/rxp1a"
+TRANSFER_DEVICE = "/dev/rra1a"
 BLOCK_BYTES = 512
 LABEL_BLOCKS = 2
 # Each program goes to the next slot on the transfer disk. SIMH reads the disk

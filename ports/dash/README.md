@@ -20,8 +20,7 @@
   for the guest. Each test runs as in the suite's `shell_tests.sh`: empty directory,
   `TEST_SHELL` and `TEST_UTIL` exported, stdin `/dev/null`, under
   `ports/dash/timeout.c` (30 s, own process group, no controlling terminal), as user
-  `ch` (uid 100, gid 10, as on `pdp1183`), which replaces `test` in the scratch
-  image's `/etc/master.passwd`; `/sbin/mkpasswd -p` rebuilds `/etc/passwd`. A test
+  `nobody`, on a scratch copy of the patch level 457 RA92 image. A test
   passes if its status matches `.ec` (default 0) and stdout and stderr match `.out`
   and `.err` where present. Files go both ways in tars on the transfer disk.
   Results: `build/dash-smoosh/summary.txt`, each test's `.out`, `.err`, `.ec`, and a

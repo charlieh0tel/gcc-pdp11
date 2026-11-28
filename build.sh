@@ -26,7 +26,7 @@
 # Optional:
 #   PDP11_REMOTE_DIR  directory in the account's home (default tmp-YYYY-MM-DD)
 #
-# Requires: gcc, g++, make, curl, patch, python3, and pdp11 (from the simh
+# Requires: gcc, g++, make, curl, patch, xz, python3, and pdp11 (from the simh
 # package).
 
 set -euo pipefail
@@ -73,7 +73,13 @@ readonly LD_457_SHA256="dcb80ac3fb3c685ee694127582ded989ccd1a7b47ec3c098786fb335
 readonly SYSROOT_457_RELEASE="bsd-pl457-r2"
 readonly SYSROOT_457_TAR="2.11BSD_patch457-sysroot.tar.xz"
 readonly SYSROOT_457_SHA256="d1b8e6309156937ecd6e128f2f7cc7ab1bf5a684214248068582de19de067791"
-readonly SYSROOT_457_URL="https://github.com/charlieh0tel/pdp11_stuff/releases/download/${SYSROOT_457_RELEASE}/${SYSROOT_457_TAR}"
+readonly RELEASE_457_URL="https://github.com/charlieh0tel/pdp11_stuff/releases/download/${SYSROOT_457_RELEASE}"
+# Patch level 457 RA92 image and its SIMH config, from the same release.
+readonly IMAGE_457_XZ="2.11BSD_patch457-default.ra92.xz"
+readonly IMAGE_457_SHA256="da1d88c55155c1009763b3d946cd3b719ebe8e7fcaa0d8bfecd3343965e5f58a"
+readonly TEST_INI="test.ini"
+readonly TEST_INI_SHA256="858b038dc000b331726f0b94fac64d5f6f5573df12bf37dde48c92655d12259a"
+readonly IMAGE_457="disk.ra92"
 
 readonly COMPAT_DRIVER="${TOOLS}/bin/pdp11-2bsd-cc"
 # Links overlay programs (scripts/ovld.py) with COMPAT_DRIVER and the native ld.
@@ -151,10 +157,10 @@ make_simh_scratch() {
   command -v pdp11 >/dev/null || die "pdp11 not found: install simh"
   rm -rf "${image}"
   mkdir -p "${image}"
-  cp "${IMAGES}/${DISK}" "${image}/${DISK}"
-  cp "${HARNESS}/simh-torture.ini" "${image}/simh.ini"
-  dd if="${IMAGES}/${DISK}" of="${image}/transfer.dsk" bs=512 count=2 status=none
-  truncate --reference="${IMAGES}/${DISK}" "${image}/transfer.dsk"
+  cp --sparse=always "${IMAGES}/${IMAGE_457}" "${image}/${IMAGE_457}"
+  cp "${IMAGES}/${TEST_INI}" "${image}/${TEST_INI}"
+  cp "${HARNESS}/simh-scratch.ini" "${image}/simh.ini"
+  : >"${image}/transfer.dsk"
 }
 
 # Stage definitions.

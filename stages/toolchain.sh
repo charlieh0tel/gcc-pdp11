@@ -11,8 +11,12 @@ stage_fetch() {
     "${DL}/apout/Apout-HEAD.tar.gz" "${APOUT_SHA256}"
   fetch_file "https://www.retro11.de/data/oc_w11/oskits/${KIT}" \
     "${DL}/kit/${KIT}" "${KIT_SHA256}"
-  fetch_file "${SYSROOT_457_URL}" "${DL}/pl457/${SYSROOT_457_TAR}" \
+  fetch_file "${RELEASE_457_URL}/${SYSROOT_457_TAR}" "${DL}/pl457/${SYSROOT_457_TAR}" \
     "${SYSROOT_457_SHA256}"
+  fetch_file "${RELEASE_457_URL}/${IMAGE_457_XZ}" "${DL}/pl457/${IMAGE_457_XZ}" \
+    "${IMAGE_457_SHA256}"
+  fetch_file "${RELEASE_457_URL}/${TEST_INI}" "${DL}/pl457/${TEST_INI}" \
+    "${TEST_INI_SHA256}"
 }
 
 stage_binutils() {
@@ -65,9 +69,12 @@ stage_apout() {
     || die "apout failed: ${BUILD}/apout.log"
 }
 
-# Restore the working disk from the kit, which is never modified.
+# Restore the working disks from the kit and the patch level 457 image, which
+# are never modified.
 stage_image() {
   mkdir -p "${IMAGES}"
+  xz -dc "${DL}/pl457/${IMAGE_457_XZ}" >"${IMAGES}/${IMAGE_457}"
+  cp "${DL}/pl457/${TEST_INI}" "${IMAGES}/${TEST_INI}"
   tar xzf "${DL}/kit/${KIT}" -C "${IMAGES}"
   hash_matches "${IMAGES}/${DISK}" "${DISK_SHA256}" \
     || die "bad SHA-256: ${IMAGES}/${DISK}"

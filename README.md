@@ -24,7 +24,7 @@ and `images/`. Nothing is installed outside the repository.
 
 ## Requirements
 
-- gcc, g++, make, curl, patch, python3, `uv`
+- gcc, g++, make, curl, patch, xz, python3, `uv`
 - `pdp11` from the `simh` package (3.8.1)
 
 ## Build
@@ -34,7 +34,7 @@ and `images/`. Nothing is installed outside the repository.
 ```
 
 With no arguments, `build.sh` runs the stages not yet completed: fetch, binutils,
-GCC, apout, the 2.11BSD kit image, the patch level 447 and 457 sysroots, hello,
+GCC, apout, the 2.11BSD images, the patch level 447 and 457 sysroots, hello,
 and hello under apout and SIMH. `./build.sh STAGE...` always runs the named stages.
 `PDP11_ROOT` sets the output directory.
 

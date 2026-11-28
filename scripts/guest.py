@@ -26,6 +26,8 @@ BOOT_PROMPT = rb":\s*$"
 # Bytes of file data in each uuencoded line, the conventional maximum.
 UU_LINE_BYTES = 45
 SIMH_CONFIG = "simh.ini"
+# fsck needs a scratch file to check a large /usr.
+FSCK_SCRATCH = "/tmp/fsck.scr"
 SUM_MODULUS = 0x10000
 
 
@@ -132,7 +134,7 @@ class Console:
         self.expect(BOOT_PROMPT, 60)
         self.send(b"\r")
         self.expect(SHELL_PROMPT)
-        self.run("fsck -p", 600)
+        self.run(f"fsck -p -t {FSCK_SCRATCH}", 600)
         self.run("mount /usr")
 
     def shutdown(self) -> None:

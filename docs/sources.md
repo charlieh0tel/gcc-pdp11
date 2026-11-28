@@ -21,3 +21,10 @@
   Holds `bin/ld`, `lib/crt0.o`, `lib/libc.a`, `usr/lib/libm.a`, and 253 headers
   with symlinks followed. The four binaries and all 253 headers match `pdp1183`.
   Stage `sysroot_457` also checks the SHA-256 of the four binaries.
+- Patch level 457 SIMH image: `2.11BSD_patch457-default.ra92.xz` and `test.ini`
+  from the same release, SHA-256
+  `da1d88c55155c1009763b3d946cd3b719ebe8e7fcaa0d8bfecd3343965e5f58a` and
+  `858b038dc000b331726f0b94fac64d5f6f5573df12bf37dde48c92655d12259a`. DEFAULT
+  kernel, root with no password, accounts from the distribution only. Stage
+  `image` unpacks it to `images/disk.ra92`. Stages `torture_simh` and `dash_smoosh`
+  boot scratch copies on an 11/53 with `test/harness/simh-scratch.ini`.
