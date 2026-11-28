@@ -11,6 +11,8 @@ stage_fetch() {
     "${DL}/apout/Apout-HEAD.tar.gz" "${APOUT_SHA256}"
   fetch_file "https://www.retro11.de/data/oc_w11/oskits/${KIT}" \
     "${DL}/kit/${KIT}" "${KIT_SHA256}"
+  fetch_file "${SYSROOT_457_URL}" "${DL}/pl457/${SYSROOT_457_TAR}" \
+    "${SYSROOT_457_SHA256}"
 }
 
 stage_binutils() {
@@ -130,39 +132,24 @@ stage_hello() {
     "${HELLO_DIR}/hello.o" "${HELLO_DIR}/main_stub.o"
 }
 
-# Copy a patch level 457 file from PDP11_457_DIR, or fetch it from PDP11_HOST, and
-# check its hash. Arguments: directory on the machine, local directory, name, hash.
-get_457_file() {
-  local -r remote_dir="$1"
-  local -r local_dir="$2"
-  local -r name="$3"
-  local -r hash="$4"
-  mkdir -p "${local_dir}"
-  if [[ -n "${PDP11_457_DIR:-}" ]]; then
-    cp "${PDP11_457_DIR}/${name}" "${local_dir}/${name}"
-  else
-    [[ -n "${HARDWARE_HOST}" ]] || die "stage sysroot_457 needs PDP11_457_DIR or PDP11_HOST"
-    remote get "${HARDWARE_HOST}" "${remote_dir}" "${local_dir}" "${name}"
-  fi
-  hash_matches "${local_dir}/${name}" "${hash}" \
-    || die "${name} is not the expected patch level 457 file"
-}
-
-# Get the native crt0.o, libc.a, libm.a, and ld, index copies of the archives,
-# and unpack the headers.
+# Unpack the patch level 457 sysroot, check its native crt0.o, libc.a, libm.a,
+# and ld, and index copies of the archives.
 stage_sysroot_457() {
+  rm -rf "${SYSROOT_457:?}"
   mkdir -p "${SYSROOT_457}/cross"
-  get_457_file /lib "${SYSROOT_457}/lib" crt0.o "${CRT0_457_SHA256}"
-  get_457_file /lib "${SYSROOT_457}/lib" libc.a "${LIBC_457_SHA256}"
-  get_457_file /usr/lib "${SYSROOT_457}/usr/lib" libm.a "${LIBM_457_SHA256}"
-  get_457_file /bin "${SYSROOT_457}/bin" ld "${LD_457_SHA256}"
+  tar xJf "${DL}/pl457/${SYSROOT_457_TAR}" -C "${SYSROOT_457}"
+  local -r files=(lib/crt0.o lib/libc.a usr/lib/libm.a bin/ld)
+  local -r hashes=("${CRT0_457_SHA256}" "${LIBC_457_SHA256}" "${LIBM_457_SHA256}"
+    "${LD_457_SHA256}")
+  local i
+  for i in "${!files[@]}"; do
+    hash_matches "${SYSROOT_457}/${files[i]}" "${hashes[i]}" \
+      || die "${files[i]} is not the expected patch level 457 file"
+  done
   cp "${SYSROOT_457}/lib/libc.a" "${SYSROOT_457}/usr/lib/libm.a" \
     "${SYSROOT_457}/cross/"
   index_libc "${SYSROOT_457}/cross/libc.a"
   "${TOOLS}/bin/${TARGET}-ranlib" "${SYSROOT_457}/cross/libm.a"
-  hash_matches "${DL}/pl457/${INCLUDE_457_TAR}" "${INCLUDE_457_SHA256}" \
-    || die "${DL}/pl457/${INCLUDE_457_TAR}: missing or not the expected file"
-  tar xf "${DL}/pl457/${INCLUDE_457_TAR}" -C "${SYSROOT_457}"
 }
 
 stage_hello_457() {

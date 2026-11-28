@@ -35,8 +35,7 @@
 
 ## Patch level 457 libc
 
-- `sysroot-457/lib` holds `crt0.o` and `libc.a` from `pdp1183`. `sysroot-457/cross`
-  holds the `ranlib` copy of `libc.a`. No headers were pulled.
+- `sysroot-457/cross` holds the `ranlib` copies of `libc.a` and `libm.a`.
 - Same 346 member names as patch level 447. `crt0.o` is identical.
 - `objcopy` round trip with the patched BFD: 0 of 347 objects have changed
   relocations.
@@ -45,5 +44,3 @@
   as `gcc457.hello.0410` and `gcc457.hello.0411`.
 - `build.sh` builds this with stages `sysroot_457` and `hello_457`, as
   `hello457.0410` and `hello457.0411`.
-- Stage `sysroot_457` copies the four native files from `PDP11_457_DIR` if set, or
-  else fetches them from `PDP11_HOST`, and checks their SHA-256 either way.

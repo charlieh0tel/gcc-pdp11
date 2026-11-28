@@ -15,11 +15,9 @@
 | oksh     | 7.9                                        | `ibara/oksh` GitHub release                           |
 | smoosh   | `mgree/smoosh` commit `cc67dbe`            | GitHub source archive, `tests` directory only         |
 
-- Patch level 457 headers: `dl/pl457/2.11BSD-pl457-usr-include.tar`, SHA-256
-  `4fad8ade1b95494e7ac37b706d1470938faf77cd3221b29f9a9363183a8ad0ee`, from TUHS
-  tape 457. All 253 `.h` files reachable through its `usr/include` match `pdp1183`
-  by BSD `sum`. Against patch level 447, only `sys/mount.h` differs. Not
-  downloaded: put the tar in `dl/pl457/`. Stage `sysroot_457` checks it and unpacks
-  it into `sysroot-457`.
-- Patch level 457 `crt0.o`, `libc.a`, `libm.a`, and `/bin/ld`: from `pdp1183`, or
-  from `PDP11_457_DIR`. Stage `sysroot_457` checks their SHA-256.
+- Patch level 457 sysroot: `2.11BSD_patch457-sysroot.tar.xz` from
+  `charlieh0tel/pdp11_stuff` release `bsd-pl457-r2`, built from TUHS tape 457.
+  SHA-256 `d1b8e6309156937ecd6e128f2f7cc7ab1bf5a684214248068582de19de067791`.
+  Holds `bin/ld`, `lib/crt0.o`, `lib/libc.a`, `usr/lib/libm.a`, and 253 headers
+  with symlinks followed. The four binaries and all 253 headers match `pdp1183`.
+  Stage `sysroot_457` also checks the SHA-256 of the four binaries.

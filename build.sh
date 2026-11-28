@@ -11,7 +11,7 @@
 # Stages are defined in stages/*.sh and ports/*/stages.sh, which this sources.
 #
 # Stages that use real machines run only when named, in this order:
-#   sysroot_457 hello_457 run_hardware abi_native abi_link abi_hardware
+#   hello_457 run_hardware abi_native abi_link abi_hardware
 #   abi_guest torture
 # Stage compat needs sysroot_457, and compat_test also uses a real machine.
 # Stages kilo, dash, oksh, and overlay_test need compat, and kilo_test, dash_test,
@@ -21,13 +21,10 @@
 # need:
 #   PDP11_USER        account
 #   PDP11_PASSWORD    its password
-#   PDP11_HOST        machine for fetching, native compiles, and tests
+#   PDP11_HOST        machine for native compiles and tests
 #   PDP11_HOSTS       machines that run_hardware uses
 # Optional:
 #   PDP11_REMOTE_DIR  directory in the account's home (default tmp-YYYY-MM-DD)
-#   PDP11_457_DIR     directory with the patch level 457 crt0.o, libc.a, libm.a,
-#                     and ld, which stage sysroot_457 then uses in place of
-#                     PDP11_HOST
 #
 # Requires: gcc, g++, make, curl, patch, python3, and pdp11 (from the simh
 # package).
@@ -72,15 +69,18 @@ readonly CRT0_457_SHA256="adc38ddc43a2b923aa7bc95debb5d499f94b5353a2ef358df567ba
 readonly LIBC_457_SHA256="cb09eb8a24c96dc43de6e5506cacb56635d6f59fc95cf5d24140e57d954705c6"
 readonly LIBM_457_SHA256="7a074b2a8702adf0f4f055a614134ceae2c5881ddf5def2d130358141ecd7e4f"
 readonly LD_457_SHA256="dcb80ac3fb3c685ee694127582ded989ccd1a7b47ec3c098786fb33504fe8f64"
-readonly INCLUDE_457_TAR="2.11BSD-pl457-usr-include.tar"
-readonly INCLUDE_457_SHA256="4fad8ade1b95494e7ac37b706d1470938faf77cd3221b29f9a9363183a8ad0ee"
+# Patch level 457 sysroot: pdp11_stuff release, built from TUHS tape 457.
+readonly SYSROOT_457_RELEASE="bsd-pl457-r2"
+readonly SYSROOT_457_TAR="2.11BSD_patch457-sysroot.tar.xz"
+readonly SYSROOT_457_SHA256="d1b8e6309156937ecd6e128f2f7cc7ab1bf5a684214248068582de19de067791"
+readonly SYSROOT_457_URL="https://github.com/charlieh0tel/pdp11_stuff/releases/download/${SYSROOT_457_RELEASE}/${SYSROOT_457_TAR}"
 
 readonly COMPAT_DRIVER="${TOOLS}/bin/pdp11-2bsd-cc"
 # Links overlay programs (scripts/ovld.py) with COMPAT_DRIVER and the native ld.
 readonly OVERLAY_DRIVER="${TOOLS}/bin/pdp11-2bsd-ovld"
 
-readonly ALL_STAGES=(fetch binutils gcc apout image sysroot check_bfd libc hello
-  run_apout run_guest)
+readonly ALL_STAGES=(fetch binutils gcc apout image sysroot sysroot_457 check_bfd
+  libc hello run_apout run_guest)
 readonly EXPECTED_OUTPUT="hello, world"
 readonly ABI_LEVELS="O0 O1 O2 Os"
 
