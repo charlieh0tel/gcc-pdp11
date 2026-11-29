@@ -47,6 +47,19 @@ Output goes under `PDP11_ROOT` (default: the repo). Stage list and settings:
 header of `build.sh`. Stages on real machines need `PDP11_USER`, `PDP11_PASSWORD`,
 `PDP11_HOST`, and `PDP11_HOSTS`; `PDP11_REMOTE_DIR` defaults to `tmp-YYYY-MM-DD`.
 
+| Stage                       | Result                                                     | Runs on        |
+|-----------------------------|------------------------------------------------------------|----------------|
+| `compat`                    | `libcompat.a`, `pdp11-2bsd-cc`, `pdp11-2bsd-ovld`          | Host           |
+| `compat_test`               | Compat library test at four levels                         | Real machine   |
+| `overlay_test`              | Overlay program test                                       | apout, machine |
+| `kilo`, `kilo_test`         | `kilo` editor                                              | Host, machine  |
+| `dash`, `dash_test`         | `dash` 0.5.13.5 with overlays                              | Host, machine  |
+| `dash_smoosh`               | smoosh shell tests with `dash`                             | SIMH           |
+| `oksh`, `oksh_test`         | `oksh` 7.9 with overlays, emacs editing                    | Host, machine  |
+| `torture`, `torture_simh`   | `gcc.c-torture/execute`                                    | Machine, SIMH  |
+| `abi_*`                     | Calls between GCC and native `cc` code                     | Machine, SIMH  |
+| `run_hardware`              | hello                                                      | All `PDP11_HOSTS` |
+
 ## Use
 
 ```
