@@ -94,6 +94,7 @@ tools/bin/pdp11-2bsd-ovld -o big *.o
 
 ```
 shellcheck -x build.sh
+docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.12
 uv run ruff format
 uv run ruff check
 uv run mypy --strict
