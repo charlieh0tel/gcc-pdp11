@@ -18,6 +18,9 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Full history, for the commit message check.
+          fetch-depth: 0
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
       - run: uv sync --locked
       - run: uv run ruff format --check
@@ -26,3 +29,5 @@ jobs:
       - run: "! git grep -n 'type: ignore' -- '*.py'"
       - run: uv run pytest
       - run: shellcheck -x build.sh
+      - run: "! git grep -nIP '[^\\x00-\\x7F]'"
+      - run: "! git log --format=%B | grep -inE 'co-authored-by|generated with|claude|anthropic'"

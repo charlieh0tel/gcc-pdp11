@@ -99,11 +99,13 @@ uv run ruff check
 uv run mypy --strict
 ! git grep -n 'type: ignore' -- '*.py'
 uv run pytest
+! git grep -nIP '[^\x00-\x7F]'
+! git log --format=%B | grep -inE 'co-authored-by|generated with|claude|anthropic'
 ```
 
 `pyproject.toml` also sets mypy to strict. `.github/workflows/checks.yml` runs the
-same checks on GitHub. It does not build
-the toolchain or run any stage.
+same checks on GitHub. The last two enforce ASCII-only files and commit messages
+with no AI attribution. It does not build the toolchain or run any stage.
 
 ## License
 
