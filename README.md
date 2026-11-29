@@ -28,7 +28,7 @@ Real machines are an 11/83 (`pdp1183`) and 11/53 (`pdp1153`), 2.11BSD patch leve
 | `dash` script and interactive job control | Both machines         | Pass                                            |
 | `dash` on smoosh `tests/shell`         | SIMH                     | 144 of 186; no failure is a toolchain or compat bug |
 | `oksh` script, emacs editing, job control | Both machines         | Pass                                            |
-| `kilo` edit and reopen, 4 levels and 0410 | Real machine          | Stage `kilo_test`; no result recorded           |
+| `kilo` edit and reopen, 4 levels and 0410 | Both machines         | Pass                                            |
 | hello, 0410 and 0411                   | apout, SIMH, both machines | Pass                                          |
 
 Every failure is explained in `docs/torture.md`, `docs/abi.md`, and
