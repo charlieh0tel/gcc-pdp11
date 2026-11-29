@@ -1,4 +1,4 @@
-# Host-only checks. The toolchain build and the machine and SIMH stages do not run here.
+# Host-only checks. build.yml builds the toolchain.
 name: checks
 
 on:

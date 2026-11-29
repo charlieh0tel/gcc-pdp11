@@ -105,7 +105,9 @@ uv run pytest
 
 `pyproject.toml` also sets mypy to strict. `.github/workflows/checks.yml` runs the
 same checks on GitHub. The last two enforce ASCII-only files and commit messages
-with no AI attribution. It does not build the toolchain or run any stage.
+with no AI attribution. `.github/workflows/build.yml` builds from an empty tree:
+the default stages (hello on apout and SIMH), then `compat`, `kilo`, `dash`, and
+`oksh`. No stage that uses a real machine runs on GitHub.
 
 ## License
 
