@@ -26,8 +26,10 @@ SHELL_PROMPT = rb"# $"
 BOOT_PROMPT = rb":\s*$"
 # Bytes of file data in each uuencoded line, the conventional maximum.
 UU_LINE_BYTES = 45
-# Not simh.ini, which Open SIMH also runs at startup, so it would boot twice.
 SIMH_CONFIG = "scratch.ini"
+# Open SIMH runs $HOME/simh.ini at startup, or ./simh.ini if that is absent,
+# before the config named on its command line.
+SIMH_STARTUP = "simh.ini"
 SIMH_VARIABLE = "PDP11_SIMH"
 # fsck needs a scratch file to check a large /usr.
 FSCK_SCRATCH = "/tmp/fsck.scr"
@@ -73,6 +75,14 @@ def simh_binary() -> str:
     return path
 
 
+def simh_environment(image_dir: str) -> dict[str, str]:
+    """Write an empty startup file in image_dir and return an environment with
+    HOME there, so Open SIMH runs no startup file but that one."""
+    with open(os.path.join(image_dir, SIMH_STARTUP), "w"):
+        pass
+    return {**os.environ, "HOME": image_dir}
+
+
 class Console:
     """A running simulator; `pending` holds output not yet matched by expect."""
 
@@ -82,6 +92,7 @@ class Console:
         self.process = subprocess.Popen(
             [simh, SIMH_CONFIG],
             cwd=image_dir,
+            env=simh_environment(image_dir),
             stdin=slave,
             stdout=slave,
             stderr=slave,

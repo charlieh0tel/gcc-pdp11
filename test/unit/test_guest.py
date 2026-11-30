@@ -1,15 +1,18 @@
 """Tests for the guest console helpers that do not need a simulator."""
 
 import binascii
+from pathlib import Path
 
 import pytest
 
 from guest import (
+    SIMH_STARTUP,
     SIMH_VARIABLE,
     GuestError,
     bsd_sum,
     parse_sum,
     simh_binary,
+    simh_environment,
     uu_encode_lines,
 )
 
@@ -64,3 +67,18 @@ def test_simh_binary_unset(monkeypatch: pytest.MonkeyPatch, value: str | None) -
         monkeypatch.setenv(SIMH_VARIABLE, value)
     with pytest.raises(GuestError):
         simh_binary()
+
+
+def test_simh_environment_empties_startup_file(tmp_path: Path) -> None:
+    startup = tmp_path / SIMH_STARTUP
+    startup.write_text("echo LEAKED\n")
+    environment = simh_environment(str(tmp_path))
+    assert environment["HOME"] == str(tmp_path)
+    assert startup.read_text() == ""
+
+
+def test_simh_environment_keeps_other_variables(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv(SIMH_VARIABLE, "/opt/simh/pdp11")
+    assert simh_environment(str(tmp_path))[SIMH_VARIABLE] == "/opt/simh/pdp11"
