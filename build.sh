@@ -102,15 +102,27 @@ hash_matches() {
 }
 
 # Download a file unless a copy with the expected hash is already present.
+# Resume a partial copy first; if that fails or the hash is still wrong (a stale
+# file under the same name), download it again from scratch.
 fetch_file() {
   local -r url="$1"
   local -r path="$2"
   local -r hash="$3"
+  local -r curl_flags=(-fsSL --retry 5 --connect-timeout 30)
   if hash_matches "${path}" "${hash}"; then
     return 0
   fi
   mkdir -p "$(dirname "${path}")"
-  curl -fsSL -C - --retry 5 --connect-timeout 30 -o "${path}" "${url}"
+  if [[ -f "${path}" ]]; then
+    curl "${curl_flags[@]}" -C - -o "${path}" "${url}" \
+      || echo "build.sh: resume failed: ${path}" >&2
+    if hash_matches "${path}" "${hash}"; then
+      return 0
+    fi
+    echo "build.sh: bad SHA-256, downloading again: ${path}" >&2
+    rm -f "${path}"
+  fi
+  curl "${curl_flags[@]}" -o "${path}" "${url}"
   hash_matches "${path}" "${hash}" || die "bad SHA-256: ${path}"
 }
 
