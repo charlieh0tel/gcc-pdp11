@@ -1,5 +1,8 @@
 """Run programs on a 2.11BSD SIMH guest, uploaded over its console.
 
+The simulator is the Open SIMH pdp11 named by the PDP11_SIMH environment
+variable, which build.sh sets.
+
 run IMAGE_DIR EXPECTED_OUTPUT FILE...
     Upload each file, check it against guest `sum`, run it, and check that it
     prints EXPECTED_OUTPUT and exits 0.
@@ -23,7 +26,9 @@ SHELL_PROMPT = rb"# $"
 BOOT_PROMPT = rb":\s*$"
 # Bytes of file data in each uuencoded line, the conventional maximum.
 UU_LINE_BYTES = 45
-SIMH_CONFIG = "simh.ini"
+# Not simh.ini, which Open SIMH also runs at startup, so it would boot twice.
+SIMH_CONFIG = "scratch.ini"
+SIMH_VARIABLE = "PDP11_SIMH"
 # fsck needs a scratch file to check a large /usr.
 FSCK_SCRATCH = "/tmp/fsck.scr"
 SUM_MODULUS = 0x10000
@@ -60,13 +65,22 @@ def uu_encode_lines(data: bytes) -> list[bytes]:
     return lines
 
 
+def simh_binary() -> str:
+    """Return the simulator path from PDP11_SIMH."""
+    path = os.environ.get(SIMH_VARIABLE)
+    if not path:
+        raise GuestError(f"{SIMH_VARIABLE} is not set")
+    return path
+
+
 class Console:
     """A running simulator; `pending` holds output not yet matched by expect."""
 
     def __init__(self, image_dir: str) -> None:
+        simh = simh_binary()
         self.master, slave = pty.openpty()
         self.process = subprocess.Popen(
-            ["pdp11", SIMH_CONFIG],
+            [simh, SIMH_CONFIG],
             cwd=image_dir,
             stdin=slave,
             stdout=slave,

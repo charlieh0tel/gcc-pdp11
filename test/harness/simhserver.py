@@ -1,7 +1,7 @@
 """Run test programs on a 2.11BSD SIMH guest for a DejaGnu board.
 
-The Debian simh 3.8.1 build aborts when attaching Ethernet, and the console takes
-about 1000 characters per second. So the host writes each program into the file
+test.ini disables Ethernet, and the console takes about 1000 characters per
+second. So the host writes each program into the file
 behind a second disk, and the guest copies it from the raw device with dd. Clients
 use `testserver.py exec`, as for a real machine.
 

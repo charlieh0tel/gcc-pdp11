@@ -9,8 +9,7 @@
 - Stage `torture_simh`: `./build.sh torture_simh`, with `test/harness/simhserver.py` and
   `test/harness/simh-scratch.ini`, on a scratch copy of the patch level 457 RA92 image
   in `build/torture-simh`. Programs link against the patch level 457 libc. Programs
-  reach the guest on a second disk, because simh 3.8.1 aborts when attaching
-  Ethernet. Results: `build/torture-simh-<level>.sum` and `.log`.
+  reach the guest on a second disk; `test.ini` disables Ethernet. Results: `build/torture-simh-<level>.sum` and `.log`.
 - `PDP11_TORTURE_TESTS` selects tests, such as `execute.exp=20000*`.
   `PDP11_TORTURE_LEVEL` sets the level, with `O1` as the default.
 - Status 998 means the program ran past 600 seconds and was stopped. Status 999

@@ -15,7 +15,7 @@ linker for programs over 64K of text.
 ## Test coverage
 
 Real machines are an 11/83 (`pdp1183`) and 11/53 (`pdp1153`), 2.11BSD patch level
-457. SIMH is an 11/53 on the `pdp11_stuff` patch level 457 image.
+457. SIMH is Open SIMH, an 11/53, on the `pdp11_stuff` patch level 457 image.
 
 | Test                                   | Where                    | Result                                          |
 |----------------------------------------|--------------------------|-------------------------------------------------|
@@ -42,7 +42,8 @@ hello under apout and SIMH, and builds compat and the ports on each push.
 ./build.sh STAGE...         # named stages, always run
 ```
 
-Needs gcc, g++, make, curl, patch, xz, python3, `uv`, and simh 3.8.1 (`pdp11`).
+Needs gcc, g++, make, curl, patch, xz, git, python3, and `uv`. Stage `simh` builds
+the Open SIMH `pdp11` into `tools/simh`.
 Output goes under `PDP11_ROOT` (default: the repo). Stage list and settings:
 header of `build.sh`. Stages on real machines need `PDP11_USER`, `PDP11_PASSWORD`,
 `PDP11_HOST`, and `PDP11_HOSTS`; `PDP11_REMOTE_DIR` defaults to `tmp-YYYY-MM-DD`.

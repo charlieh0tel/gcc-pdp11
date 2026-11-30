@@ -15,6 +15,10 @@ stage_fetch() {
     "${IMAGE_457_SHA256}"
   fetch_file "${RELEASE_457_URL}/${TEST_INI}" "${DL}/pl457/${TEST_INI}" \
     "${TEST_INI_SHA256}"
+  fetch_file "${RELEASE_457_URL}/${BUILD_SIMH}" "${DL}/pl457/${BUILD_SIMH}" \
+    "${BUILD_SIMH_SHA256}"
+  fetch_file "${RELEASE_457_URL}/${SIMH_COMMIT_FILE}" \
+    "${DL}/pl457/${SIMH_COMMIT_FILE}" "${SIMH_COMMIT_SHA256}"
 }
 
 stage_binutils() {
@@ -68,6 +72,13 @@ stage_apout() {
 }
 
 # Unpack the patch level 457 image, which is never modified.
+stage_simh() {
+  mkdir -p "${BUILD}"
+  bash "${DL}/pl457/${BUILD_SIMH}" "$(<"${DL}/pl457/${SIMH_COMMIT_FILE}")" \
+    "${SRC}/open-simh" "${PDP11_SIMH}" >"${BUILD}/simh.log" 2>&1 \
+    || die "simh failed: ${BUILD}/simh.log"
+}
+
 stage_image() {
   mkdir -p "${IMAGES}"
   xz -dc "${DL}/pl457/${IMAGE_457_XZ}" >"${IMAGES}/${IMAGE_457}"

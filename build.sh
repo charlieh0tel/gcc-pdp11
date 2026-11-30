@@ -26,8 +26,8 @@
 # Optional:
 #   PDP11_REMOTE_DIR  directory in the account's home (default tmp-YYYY-MM-DD)
 #
-# Requires: gcc, g++, make, curl, patch, xz, python3, and pdp11 (from the simh
-# package).
+# Requires: gcc, g++, make, curl, patch, xz, python3, and git. Stage simh builds
+# the Open SIMH pdp11 into tools/simh, not on PATH.
 
 set -euo pipefail
 
@@ -74,13 +74,21 @@ readonly IMAGE_457_XZ="2.11BSD_patch457-r5-default.ra92.xz"
 readonly IMAGE_457_SHA256="8e04e7bb43c3b70b20cbc27cde653ae797d24c827f2cad0285a076cfe6d9b4b3"
 readonly TEST_INI="test.ini"
 readonly TEST_INI_SHA256="7dce420c7b75ab2781cf0e0d8a9137cad2942daa793ac707e9b5ed8360b6dd70"
+# Builds the Open SIMH pdp11 that built and tested the image, at the commit in
+# SIMH_COMMIT_FILE. Both from the same release.
+readonly BUILD_SIMH="build-simh.sh"
+readonly BUILD_SIMH_SHA256="af1d67ef394d4b6bbcf86647c04f49998f62b2a6f8c07e30f498c6dafd1e8da6"
+readonly SIMH_COMMIT_FILE="open-simh.commit"
+readonly SIMH_COMMIT_SHA256="02df02815cab54865a50257483911535a8bc94f28ea3a733d1f870db40a11db4"
+# scripts/guest.py runs the simulator named by PDP11_SIMH.
+export PDP11_SIMH="${TOOLS}/simh/pdp11"
 readonly IMAGE_457="disk.ra92"
 
 readonly COMPAT_DRIVER="${TOOLS}/bin/pdp11-2bsd-cc"
 # Links overlay programs (scripts/ovld.py) with COMPAT_DRIVER and the native ld.
 readonly OVERLAY_DRIVER="${TOOLS}/bin/pdp11-2bsd-ovld"
 
-readonly ALL_STAGES=(fetch binutils gcc apout image sysroot check_bfd hello
+readonly ALL_STAGES=(fetch binutils gcc apout simh image sysroot check_bfd hello
   run_apout run_guest)
 readonly EXPECTED_OUTPUT="hello, world"
 readonly ABI_LEVELS="O0 O1 O2 Os"
@@ -160,12 +168,12 @@ harness() {
 # second disk for transfers.
 make_simh_scratch() {
   local -r image="$1"
-  command -v pdp11 >/dev/null || die "pdp11 not found: install simh"
+  [[ -x "${PDP11_SIMH}" ]] || die "${PDP11_SIMH} not found: run stage simh"
   rm -rf "${image}"
   mkdir -p "${image}"
   cp --sparse=always "${IMAGES}/${IMAGE_457}" "${image}/${IMAGE_457}"
   cp "${IMAGES}/${TEST_INI}" "${image}/${TEST_INI}"
-  cp "${HARNESS}/simh-scratch.ini" "${image}/simh.ini"
+  cp "${HARNESS}/simh-scratch.ini" "${image}/scratch.ini"
   : >"${image}/transfer.dsk"
 }
 

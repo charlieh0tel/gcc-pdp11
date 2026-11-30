@@ -4,7 +4,14 @@ import binascii
 
 import pytest
 
-from guest import GuestError, bsd_sum, parse_sum, uu_encode_lines
+from guest import (
+    SIMH_VARIABLE,
+    GuestError,
+    bsd_sum,
+    parse_sum,
+    simh_binary,
+    uu_encode_lines,
+)
 
 # Every byte value, long enough to span several uuencoded lines.
 ALL_BYTES = bytes(range(256)) * 2
@@ -42,3 +49,18 @@ def test_uu_round_trip_line_boundaries(size: int) -> None:
 
 def test_uu_encoded_lines_never_end_in_space() -> None:
     assert not any(line.endswith(b" ") for line in uu_encode_lines(bytes(450)))
+
+
+def test_simh_binary_from_environment(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv(SIMH_VARIABLE, "/opt/simh/pdp11")
+    assert simh_binary() == "/opt/simh/pdp11"
+
+
+@pytest.mark.parametrize("value", [None, ""])
+def test_simh_binary_unset(monkeypatch: pytest.MonkeyPatch, value: str | None) -> None:
+    if value is None:
+        monkeypatch.delenv(SIMH_VARIABLE, raising=False)
+    else:
+        monkeypatch.setenv(SIMH_VARIABLE, value)
+    with pytest.raises(GuestError):
+        simh_binary()
