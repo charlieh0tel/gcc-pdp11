@@ -15,7 +15,7 @@
 | smoosh   | `mgree/smoosh` commit `cc67dbe`            | GitHub source archive, `tests` directory only         |
 
 - Patch level 457 sysroot: `2.11BSD_patch457-sysroot.tar.xz` from
-  `charlieh0tel/pdp11_stuff` release `bsd-pl457-r2`, built from TUHS tape 457.
+  `charlieh0tel/pdp11_stuff` release `bsd-pl457-r4`, built from TUHS tape 457.
   SHA-256 `d1b8e6309156937ecd6e128f2f7cc7ab1bf5a684214248068582de19de067791`.
   Holds `bin/ld`, `lib/crt0.o`, `lib/libc.a`, `usr/lib/libm.a`, and 253 headers
   with symlinks followed. The four binaries and all 253 headers match `pdp1183`.

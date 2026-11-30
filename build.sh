@@ -65,15 +65,15 @@ readonly LIBC_457_SHA256="cb09eb8a24c96dc43de6e5506cacb56635d6f59fc95cf5d24140e5
 readonly LIBM_457_SHA256="7a074b2a8702adf0f4f055a614134ceae2c5881ddf5def2d130358141ecd7e4f"
 readonly LD_457_SHA256="dcb80ac3fb3c685ee694127582ded989ccd1a7b47ec3c098786fb33504fe8f64"
 # Patch level 457 sysroot: pdp11_stuff release, built from TUHS tape 457.
-readonly SYSROOT_457_RELEASE="bsd-pl457-r2"
-readonly SYSROOT_457_TAR="2.11BSD_patch457-sysroot.tar.xz"
+readonly SYSROOT_457_RELEASE="bsd-pl457-r4"
+readonly SYSROOT_457_TAR="2.11BSD_patch457-r4-sysroot.tar.xz"
 readonly SYSROOT_457_SHA256="d1b8e6309156937ecd6e128f2f7cc7ab1bf5a684214248068582de19de067791"
 readonly RELEASE_457_URL="https://github.com/charlieh0tel/pdp11_stuff/releases/download/${SYSROOT_457_RELEASE}"
 # Patch level 457 RA92 image and its SIMH config, from the same release.
-readonly IMAGE_457_XZ="2.11BSD_patch457-default.ra92.xz"
-readonly IMAGE_457_SHA256="da1d88c55155c1009763b3d946cd3b719ebe8e7fcaa0d8bfecd3343965e5f58a"
+readonly IMAGE_457_XZ="2.11BSD_patch457-r4-default.ra92.xz"
+readonly IMAGE_457_SHA256="49a7c4d54e9e6dd037492fe6f3972964e149b04219f0758ebb172ebede81273c"
 readonly TEST_INI="test.ini"
-readonly TEST_INI_SHA256="858b038dc000b331726f0b94fac64d5f6f5573df12bf37dde48c92655d12259a"
+readonly TEST_INI_SHA256="7dce420c7b75ab2781cf0e0d8a9137cad2942daa793ac707e9b5ed8360b6dd70"
 readonly IMAGE_457="disk.ra92"
 
 readonly COMPAT_DRIVER="${TOOLS}/bin/pdp11-2bsd-cc"
