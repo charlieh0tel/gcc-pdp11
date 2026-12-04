@@ -43,8 +43,8 @@ one 64K space.
   linked file refers to by name and whose address the object does not take, so it
   gets no stub. GNU `as` resolves calls within one object without the symbol, so this
   is safe. For `bash`, 265 of 1015 global functions need no stub.
-- Native `ld`: patch level 457 `/bin/ld`, as on `pdp1183`, SHA-256
-  `dcb80ac3fb3c685ee694127582ded989ccd1a7b47ec3c098786fb33504fe8f64`, unpacked by
+- Native `ld`: patch level 500 `/bin/ld`, SHA-256
+  `b2eacbd81563fd63034f3e42a509e602bd8cf64f53c7e083a340d6e787d5196f`, unpacked by
   stage `sysroot` into `sysroot/bin`. Under apout it needs `getdtablesize` to fit
   in 16 bits, so `ovld.py` lowers the open file limit to 64. Archives are avoided:
   native `ar` and `ld` do not read GNU `ar` long names, and plain objects give the

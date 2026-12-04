@@ -52,7 +52,6 @@ static_assert(sizeof(long long) == 8, "long long");
 static_assert(sizeof(size_t) == 2, "size_t");
 static_assert(sizeof(uint32_t) == 4, "uint32_t");
 static_assert(sizeof(uint64_t) == 8, "uint64_t");
-static_assert(sizeof(FILE) == 12, "FILE matches native");
 static_assert(USHRT_MAX == 65535U, "USHRT_MAX type");
 static_assert(INT_MAX == 32767, "INT_MAX");
 static_assert(TIOCGETP == 0x40067408L, "TIOCGETP uses group t");
@@ -213,13 +212,33 @@ static void test_stdio(void) {
   check("removed", access(name, F_OK) < 0);
   free(line);
 
-  /* Unbuffered output uses a temporary buffer, and must flush past its size. */
+  /* Unbuffered output goes through a temporary buffer when it fits, and is
+     written directly when it does not. */
   file = fopen("/dev/null", "w");
   check("fopen null", file != NULL);
   setbuf(file, NULL);
-  check("unbuffered", fprintf(file, "%300s", "x") == 300);
-  check("unbuffered flag", (file->_flag & _IONBF) != 0);
+  check("unbuffered short", fprintf(file, "%5s", "x") == 5);
+  check("unbuffered long", fprintf(file, "%300s", "x") == 300);
+  check("unbuffered flag", (file->_flags & __SNBF) != 0);
   fclose(file);
+
+  /* A count that wraps past INT_MAX must not write from the temporary buffer.
+     The width is volatile so that GCC does not reject the format. */
+  static volatile int wide = 20000;
+  file = fopen(name, "w+");
+  check("fopen w+", file != NULL);
+  setbuf(file, NULL);
+  fprintf(file, "%*s%*s", wide, "", wide, "");
+  rewind(file);
+  long total = 0, others = 0;
+  int c;
+  while ((c = getc(file)) != EOF) {
+    total++;
+    if (c != ' ') others++;
+  }
+  check("unbuffered wrap", total == 40000 && others == 0);
+  fclose(file);
+  remove(name);
 }
 
 static void test_ctype(void) {

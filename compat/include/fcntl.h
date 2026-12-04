@@ -1,11 +1,11 @@
 #ifndef _COMPAT_FCNTL_H_
 #define _COMPAT_FCNTL_H_
 
+/* The native header declares open with a char * path. */
+#define open __native_open
 #include_next <fcntl.h>
+#undef open
 
-int creat(const char *, mode_t);
-int fcntl(int, int, ...);
-int flock(int, int);
 int open(const char *, int, ...);
 
 #endif

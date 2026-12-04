@@ -1,7 +1,7 @@
 # gcc-pdp11
 
 `pdp11-aout` cross toolchain for 2.11BSD: binutils 2.47 and GCC 16.2.0 (C only),
-16-bit `int`. Programs link the native patch level 457 `crt0.o` and `libc.a`, plus
+16-bit `int`. Programs link the native patch level 500 `crt0.o` and `libc.a`, plus
 `libcompat.a` (C23 headers and missing or broken libc functions) and an overlay
 linker for programs over 64K of text.
 
@@ -15,16 +15,19 @@ linker for programs over 64K of text.
 ## Test coverage
 
 Real machines are an 11/83 (`pdp1183`) and 11/53 (`pdp1153`), 2.11BSD patch level
-457. SIMH is Open SIMH, an 11/53, on the `pdp11_stuff` patch level 457 image.
+457. SIMH is Open SIMH, an 11/53, on the `pdp11_stuff` patch level 500 image.
+"Machines" results are with the patch level 457 sysroot; SIMH and apout results are
+with patch level 500.
 
 | Test                                   | Where                    | Result                                          |
 |----------------------------------------|--------------------------|-------------------------------------------------|
-| `gcc.c-torture/execute`, 1692 files, `-O0` `-O1` `-O2` `-Os` | Both machines, SIMH | `-Os`: 1537 pass, 15 fail at run time, 25 fail to compile, 0 ICEs; machines and SIMH agree per test |
-| Same, with `libcompat.a`               | SIMH                     | `-Os`: 1562 pass, 7 fail, 13 fail to compile; every failure is a target limit |
+| `gcc.c-torture/execute`, 1692 files, `-O0` `-O1` `-O2` `-Os` | SIMH | `-Os`: 1549 pass, 6 fail at run time, 22 fail to compile, 0 ICEs |
+| Same, at patch level 457               | Both machines, SIMH      | `-Os`: 1537 pass, 15 fail at run time, 25 fail to compile; machines and SIMH agree per test |
+| Same, with `libcompat.a`               | SIMH                     | `-Os`: 1559 pass, 10 fail, 13 fail to compile; 3 need `/var/tmp`, the rest are target limits |
 | Same, with `-mcsv`                     | SIMH                     | Identical to without                            |
-| ABI: GCC and native `cc` objects, 4 pairings, 4 levels, 0410 and 0411 | Both machines | Pass, except struct return between GCC and native |
-| `libcompat.a` test, 4 levels, 0410 and 0411 | Both machines       | Pass                                            |
-| Overlays: cross-overlay `longjmp`, `bsearch`, function pointers | apout, both machines | Pass                          |
+| ABI: GCC and native `cc` objects, 4 pairings, 4 levels, 0410 and 0411 | Both machines, SIMH | Pass, except struct return between GCC and native |
+| `libcompat.a` test, 4 levels, 0410 and 0411 | SIMH, both machines | Pass                                            |
+| Overlays: cross-overlay `longjmp`, `bsearch`, function pointers | apout, SIMH, both machines | Pass                    |
 | `dash` script and interactive job control | Both machines         | Pass                                            |
 | `dash` on smoosh `tests/shell`         | SIMH                     | 144 of 186; no failure is a toolchain or compat bug |
 | `oksh` script, emacs editing, job control | Both machines         | Pass                                            |

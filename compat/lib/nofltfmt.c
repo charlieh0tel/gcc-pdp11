@@ -1,4 +1,4 @@
-/* For programs with no floating point. As native _doprnt does, print a '?'. */
+/* For programs with no floating point: print a '?'. */
 
 #include "fmt.h"
 

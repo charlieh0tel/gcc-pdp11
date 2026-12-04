@@ -1,5 +1,5 @@
-/* GCC's <limits.h> has the right values for 16-bit int. Native USHRT_MAX and
-   UINT_MAX are decimal constants, which have type long here. */
+/* GCC's <limits.h> has the right values for 16-bit int. Native USHRT_MAX is a
+   decimal constant, which has type long here. */
 #ifndef _COMPAT_LIMITS_H_
 #define _COMPAT_LIMITS_H_
 

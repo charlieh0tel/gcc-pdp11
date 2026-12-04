@@ -2,8 +2,9 @@
 
 Sources: `test/abi/` and `test/math/`. Each ABI file is built by both compilers,
 giving four pairings of `abi_main.c` and `abi_lib.c`. Native objects come from
-`cc -O -c` on `pdp1183` and link against the patch level 457 libc. GCC uses
-`-std=gnu89` at `-O0`, `-O1`, `-O2`, and `-Os`. `test/math/` is GCC only.
+`cc -O -c` on `pdp1183`, patch level 457, and link against the patch level 500
+libc. GCC uses `-std=gnu89` at `-O0`, `-O1`, `-O2`, and `-Os`. `test/math/` is GCC
+only.
 
 Results with all 16 GCC patches, as 0410 and 0411. `pdp1183` and `pdp1153` give the
 same result, each with native objects it compiled.

@@ -1,4 +1,4 @@
-/* The printf engine. Native _doprnt has no bounded output, count, or C99 length
+/* The printf engine. Native __svfprintf has no long long or C99 length
    modifiers.
 
    This file must not use floating point, or every program would pull fltfmt.o

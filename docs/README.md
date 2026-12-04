@@ -10,6 +10,6 @@
 | `overlays.md`  | Overlay programs and `scripts/ovld.py`                       |
 | `abi.md`       | Calls between GCC and native `cc` code                       |
 | `torture.md`   | `gcc.c-torture/execute` results                              |
-| `hardware.md`  | The 11/83 and 11/53, and the patch level 457 libc            |
+| `hardware.md`  | The 11/83 and 11/53, and the patch level 500 libc            |
 
 Program ports: `ports/*/README.md`.

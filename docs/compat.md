@@ -11,27 +11,27 @@ driver links 0411, or 0410 with `-Wl,-n`, in the order
   gets native `setjmp` and `longjmp` by accident. With `-nostdinc`, the command line
   sets all of these, as stages `hello`, `abi`, and `torture` without
   `PDP11_TORTURE_COMPAT` do. `xgcc` in the build tree reads the same file.
-- Search order: `compat/include`, GCC's headers, then the patch level 457 headers.
+- Search order: `compat/include`, GCC's headers, then the patch level 500 headers.
   GCC's `stddef.h`, `stdarg.h`, `stdbool.h`, and `float.h` are used as they are.
 - Native header problems the shims handle:
   - `sys/types.h`: `size_t` is `unsigned int`, and GCC's is `short unsigned int`.
-  - `sys/ioctl.h`: `('x'<<8)` needs K&R substitution inside a character constant.
-    Under ISO C, every request would use group `x`.
-  - `sys/param.h`: `machine/machparam.h` redefines the `limits.h` names with the
-    minimums positive or unsigned (`INT_MIN` is `0x8000`) and `ULONG_MAX` as
-    `0x7fffffff`.
-  - `limits.h`: `USHRT_MAX` is decimal, so it has type `long`.
-  - `stdint.h`: no 64-bit, least, or fast types, and no limits.
-  - `ctype.h`: `toupper` and `tolower` change any character.
-  - `signal.h`: handlers are `int (*)()`, which C23 reads as taking no arguments.
+  - `machine/limits.h`, from `limits.h` and `sys/param.h`: `USHRT_MAX` and
+    `SHRT_MIN` are decimal, so they have type `long`. The compat `machine/limits.h`
+    restores GCC's values after it.
+  - `stdint.h`: `intmax_t` is 32-bit, and GCC's is `long long`. `compat/include`
+    uses GCC's `stdint.h` in its place.
+  - `signal.h`, `sys/ioctl.h`, and others use `restrict`, a keyword only from C99.
+    Before C99, the compat `sys/types.h` defines it as `__restrict`.
+  - `signal.h`: `SIG_DFL`, `SIG_IGN`, and `SIG_ERR` have type `void (*)()`, which C23
+    reads as taking no arguments. No `sig_atomic_t` or `raise`.
+  - `fcntl.h`: `open` takes a `char *` path.
   - `sys/wait.h`: status macros take a `union wait`.
   - `sys/stddef.h`: defines the guard of GCC's `stddef.h`, so `size_t` went missing after
     `sys/param.h`.
   - `sys/stat.h`: no `S_ISLNK`, `S_ISFIFO`, or `S_ISSOCK`. `sys/resource.h`: no `rlim_t`.
     `sys/times.h`: does not include `time_t`. `errno.h`: no `EILSEQ`, which maps to `EINVAL`.
-  - No prototypes: `sigsetmask`, `sigblock`, `sigpause`, `wait3`, `getrlimit`, `times`,
-    `htonl`, `htons`, `ntohl`, `ntohs`, `pselect`, `getdtablesize`, `tzset`,
-    `siginterrupt`, `seteuid`, `setegid`, `setgroups`, `nice`. The `pselect` mask has the native `sigset_t` type,
+  - No prototypes: `wait3`, `getrlimit`, `times`, `htonl`, `htons`, `ntohl`, `ntohs`,
+    `pselect`, `tzset`, `ioctl`. The `pselect` mask has the native `sigset_t` type,
     `unsigned long`, because native `sys/types.h` includes `sys/select.h` before
     `signal.h` defines `sigset_t`.
   - No `socklen_t` (now `int`, which the native socket calls take), no
@@ -44,8 +44,7 @@ driver links 0411, or 0410 with `-Wl,-n`, in the order
     defining it again, which C before C23 rejects.
 - Added or replaced in `libcompat.a`:
   - Replaced: the `printf` family, which returns a count and handles `%lld`, `%zu`,
-    `%td`, and `%jd`. `exit`, with `atexit`. `fopen`, `freopen`, and `fdopen`, because
-    native code ignores `+` after `b`. `strcmp`, `strncmp`, `memcmp`, and `memchr`,
+    `%td`, and `%jd`. `exit`, with `atexit`. `strcmp`, `strncmp`, `memcmp`, and `memchr`,
     because native code compares signed bytes. GCC folds constant calls as unsigned.
     `setjmp` and `longjmp`, because native `longjmp` restores `r2` to `r4` by walking `csv`
     frames, and GCC code faults or gets wrong values. `longjmp` also maps the overlay
@@ -55,13 +54,14 @@ driver links 0411, or 0410 with `-Wl,-n`, in the order
     `malloc`, `calloc`, `realloc`, and `free`, wrapped with names from `stdlib.h`,
     because native `free(NULL)` and `realloc(NULL, n)` corrupt the allocator, and
     `malloc(0)` returns null. Native libc members still call the native functions.
-  - Added: `snprintf`, `vsnprintf`, `asprintf`, `vasprintf`, `getline`, `getdelim`,
+    `setlocale` and `localeconv`, for the C locale only.
+  - Added: `asprintf`, `vasprintf`, `getline`, `getdelim`,
     `strtod`, `strtoll`, `strtoull`, `atoll`, `div`, `ldiv`, `lldiv`, `labs`, `llabs`,
     `bsearch`, `reallocarray`, `putenv`, `fgetpos`, `fsetpos`, `remove`, `raise`,
     `getcwd`, `sysconf`, `basename`, `dirname`, `stpcpy`, `strlcpy`, `strlcat`, `strnlen`, `strndup`,
     `strtok_r`, `strcoll`, `strxfrm`, `fmod`, `trunc`, `round`, `copysign`, `clock`,
-    `difftime`, `mktime`, `clock_gettime`, `nanosleep`, `setlocale`, `localeconv`, and
-    function forms of the `ctype.h` and `stdio.h` macros. `stpncpy`, `strsignal`,
+    `difftime`, `mktime`, `clock_gettime`, and `nanosleep`.
+    Function forms of `feof`, `ferror`, and `fileno`. `stpncpy`, `strsignal`,
     `setpgid`, `tcgetpgrp`, `tcsetpgrp`, `sigsetjmp`, and `siglongjmp`. For the C locale,
     `mbrtowc`, `mbrlen`, `mbsinit`, `mbsrtowcs`, `wcrtomb`, `wcschr`, `wcslen`, `wcwidth`,
     `wctype`, `iswctype`, and the `isw` functions.
@@ -69,18 +69,20 @@ driver links 0411, or 0410 with `-Wl,-n`, in the order
     `inet_makeaddr`.
   - `termios.h` over `TIOCGETP`, `TIOCSETP`, `TIOCSETN`, `TIOCGETC`, and `TIOCSETC`.
 - Limits: `VMIN` and `VTIME` are stored, and `read` ignores them. `copysign` sees no
-  negative zero, which the format lacks. Not provided: `vscanf`, `vfscanf`, `vsscanf`,
-  other wide character functions, `getopt_long`, `realpath`, and `float` math such as
-  `sqrtf`.
+  negative zero, which the format lacks. Not provided: other wide character
+  functions, `getopt_long`, `realpath`, and `float` math such as `sqrtf`.
 - `bsearch` is built with `-mcsv` (`COMPAT_CSV_MEMBERS` in `stages/compat.sh`): it returns to
   its caller after calling a function pointer, so in an overlay program it must restore
   the caller's overlay.
 - Floating point output: a program referencing `fltused` pulls `fltfmt.o`. Others
-  pull `nofltfmt.o`, which prints `?`, as native does. `COMPAT_MEMBERS` in `stages/compat.sh`
-  sets the required archive order. `vfmt.c` must not use floating point.
-- Text of a program calling `printf` once: 4776 bytes, against 3086 with native
-  `printf`. `vfmt.o` and `vfprintf.o` are 2596 bytes of that. Native `doprnt.o`,
-  `strout.o`, and `printf.o` are 994. `vfmt.c` divides by bytes so that it does not
-  link libgcc 32-bit division.
+  pull `nofltfmt.o`, which prints `?`. `COMPAT_MEMBERS` in `stages/compat.sh` sets the
+  required archive order. `vfmt.c` must not use floating point.
+- Native `printf` returns a count and has `snprintf`, but no `long long` or C99
+  length modifiers: `%lld` prints the wrong value.
+- Text of a 0410 program with one `printf("%d\n", argc)`: 5762 bytes, against 3684
+  with native `printf`. `vfmt.o` and `vfprintf.o` are 2582 bytes of that. Native
+  `vfprintf.o`, `printf.o`, and `fpfcom.o` are 1248. `vfmt.c` divides by bytes so that
+  it does not link libgcc 32-bit division.
 - Stage `compat_test`: `test/compat/compat_test.c` at `-O0`, `-O1`, `-O2`, and `-Os`, as
-  0410 and 0411, on `PDP11_HOST`. Passes on `pdp1183` and `pdp1153`.
+  0410 and 0411, on `PDP11_HOST`. Passes on `pdp1183` and `pdp1153` at patch level
+  457, and on SIMH at patch level 500.

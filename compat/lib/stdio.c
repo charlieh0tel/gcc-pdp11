@@ -1,10 +1,8 @@
-/* Functions the native <stdio.h> has only as macros, and small ISO additions. */
+/* Functions native libc has only as macros, and small ISO additions. */
 
 #include <stdio.h>
 #include <unistd.h>
 
-int (getc)(FILE *file) { return getc(file); }
-int (putc)(int c, FILE *file) { return putc(c, file); }
 int (feof)(FILE *file) { return feof(file); }
 int (ferror)(FILE *file) { return ferror(file); }
 int (fileno)(FILE *file) { return fileno(file); }

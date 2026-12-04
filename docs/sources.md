@@ -14,20 +14,22 @@
 | oksh     | 7.9                                        | `ibara/oksh` GitHub release                           |
 | smoosh   | `mgree/smoosh` commit `cc67dbe`            | GitHub source archive, `tests` directory only         |
 
-- Patch level 457 sysroot: `2.11BSD_patch457-r5-sysroot.tar.xz` from
-  `charlieh0tel/pdp11_stuff` release `bsd-pl457-r5`, built from TUHS tape 457.
-  SHA-256 `d1b8e6309156937ecd6e128f2f7cc7ab1bf5a684214248068582de19de067791`.
-  Holds `bin/ld`, `lib/crt0.o`, `lib/libc.a`, `usr/lib/libm.a`, and 253 headers
-  with symlinks followed. The four binaries and all 253 headers match `pdp1183`.
-  Stage `sysroot` also checks the SHA-256 of the four binaries.
-- Patch level 457 SIMH image: `2.11BSD_patch457-r5-default.ra92.xz` and `test.ini`
+- Patch level 500 sysroot: `2.11BSD_patch500-r1-sysroot.tar.xz` from
+  `charlieh0tel/pdp11_stuff` release `bsd-pl500-r1`, the 35th Anniversary Edition.
+  SHA-256 `2cbe11de94f13608ce0fda14c9225244c6ea93ba86bb9a0774ff723e9e94e2dd`.
+  Holds `bin/ld`, `lib/crt0.o`, `lib/libc.a`, `usr/lib/libm.a`, and 256 headers
+  with symlinks followed. Stage `sysroot` also checks the SHA-256 of the four
+  binaries. `crt0.o` matches patch level 457 on `pdp1183`; `ld`, `libc.a`,
+  `libm.a`, and many headers differ.
+- Patch level 500 SIMH image: `2.11BSD_patch500-r1-default.ra92.xz` and `test.ini`
   from the same release, SHA-256
-  `8e04e7bb43c3b70b20cbc27cde653ae797d24c827f2cad0285a076cfe6d9b4b3` and
+  `1a964932dc5ed40140aa0610ba47400079b7e81a3413db85f86275be8fd4c970` and
   `7dce420c7b75ab2781cf0e0d8a9137cad2942daa793ac707e9b5ed8360b6dd70`. A 4 GB
   RA disk, 8388608 sectors. DEFAULT kernel, root with no password, accounts from
-  the distribution only. Stage `image` unpacks it to `images/disk.ra92`. Stages
-  `run_guest`, `abi_guest`, `torture_simh`, and `dash_smoosh` boot scratch copies
-  on an 11/53 with `test/harness/simh-scratch.ini`, copied as `scratch.ini`.
+  the distribution only, time zone GMT. Stage `image` unpacks it to
+  `images/disk.ra92`. Stages `run_guest`, `abi_guest`, `torture_simh`, and
+  `dash_smoosh` boot scratch copies on an 11/53 with
+  `test/harness/simh-scratch.ini`, copied as `scratch.ini`.
 - Open SIMH: `build-simh.sh` and `open-simh.commit` from the same release,
   SHA-256 `af1d67ef394d4b6bbcf86647c04f49998f62b2a6f8c07e30f498c6dafd1e8da6` and
   `02df02815cab54865a50257483911535a8bc94f28ea3a733d1f870db40a11db4`. The commit is

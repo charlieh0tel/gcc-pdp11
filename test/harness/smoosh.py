@@ -3,7 +3,7 @@
 run IMAGE_DIR SUITE_DIR BIN_DIR RESULTS_DIR
     SUITE_DIR is the suite's tests/shell. BIN_DIR holds the shell under test as
     `dash`, the guest timeout helper as `timeout`, and the suite's helpers argv,
-    fds, getenv, and readdir. IMAGE_DIR is a scratch copy of the patch level 457 image, with
+    fds, getenv, and readdir. IMAGE_DIR is a scratch copy of the patch level 500 image, with
     TRANSFER_DISK attached as the second drive, as for simhserver.py.
 
 The host writes a tar of everything to the transfer disk, and the guest runs each

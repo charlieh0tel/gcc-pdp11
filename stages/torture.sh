@@ -72,7 +72,7 @@ stage_torture() {
     "${HARDWARE_HOST}" "${REMOTE_DIR}"
 }
 
-# Run the same tests on SIMH, in a scratch copy of the patch level 457 image.
+# Run the same tests on SIMH, in a scratch copy of the patch level 500 image.
 stage_torture_simh() {
   local -r image="${BUILD}/torture-simh"
   make_simh_scratch "${image}"

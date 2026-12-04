@@ -8,24 +8,24 @@
 enum { UNBUFFERED_TEMP = 128 };
 
 int vfprintf(FILE *file, const char *fmt, va_list args) {
-  char temporary[UNBUFFERED_TEMP];
+  /* One write per character would be slow on a terminal, so as native
+     __svfprintf does, format a short result for an unbuffered file to a buffer
+     and write it at once. */
+  if (file->_flags & __SNBF) {
+    char temporary[UNBUFFERED_TEMP];
+    struct sink buffer = {NULL, temporary, sizeof temporary, 0};
+    va_list copy;
+    va_copy(copy, args);
+    const int count = __fmt_format(&buffer, fmt, copy);
+    va_end(copy);
+    /* A count past INT_MAX wraps negative. Format it again, to the file. */
+    if (count >= 0 && count < (int)sizeof temporary) {
+      if (fwrite(temporary, 1, count, file) != (size_t)count) return -1;
+      return ferror(file) ? -1 : count;
+    }
+  }
   struct sink sink = {file, NULL, 0, 0};
-  const int unbuffered = file->_flag & _IONBF;
-  /* One write per character would be slow on a terminal, so as native _doprnt's
-     callers do, buffer for this call. */
-  if (unbuffered) {
-    file->_flag &= ~_IONBF;
-    file->_ptr = file->_base = temporary;
-    file->_bufsiz = sizeof temporary;
-  }
   const int count = __fmt_format(&sink, fmt, args);
-  if (unbuffered) {
-    fflush(file);
-    file->_flag |= _IONBF;
-    file->_base = NULL;
-    file->_bufsiz = 0;
-    file->_cnt = 0;
-  }
   return ferror(file) ? -1 : count;
 }
 

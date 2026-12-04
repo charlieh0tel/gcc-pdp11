@@ -29,7 +29,7 @@
  	emacs.o eval.o exec.o expr.o history.o io.o jobs.o lex.o mail.o \\
  	main.o misc.o path.o shf.o syn.o table.o trap.o tree.o tty.o var.o \\
 -	version.o vi.o confstr.o reallocarray.o siglist.o signame.o \\
-+	version.o confstr.o reallocarray.o siglist.o signame.o \\
++	version.o confstr.o reallocarray.o signame.o \\
  	strlcat.o strlcpy.o strtonum.o unvis.o vis.o issetugid.o
  
  all: \${PROG}
@@ -158,6 +158,18 @@
  
  	/* Set PATH to def_path (will set the path global variable).
  	 * (import of environment below will probably change this setting).
+--- a/portable.h
++++ b/portable.h
+@@ -254,9 +254,6 @@
+ #undef NSIG
+ #endif /* NSIG */
+ #define NSIG 33
+-#ifndef HAVE_SIGLIST
+-extern const char *const sys_siglist[NSIG];
+-#endif /* !HAVE_SIGLIST */
+ #ifndef HAVE_SIGNAME
+ extern const char *const sys_signame[NSIG];
+ #endif /* !HAVE_SIGNAME */
 --- a/sh.h
 +++ b/sh.h
 @@ -34,7 +34,7 @@

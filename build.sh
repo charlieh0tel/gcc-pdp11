@@ -60,18 +60,18 @@ readonly GCC="gcc-16.2.0"
 readonly GCC_SHA256="e6738e29597f733270731aa90600f37ffdc045079dfc27ec7e8192cc81085c3e"
 readonly APOUT_COMMIT="e469976542b1e28c90a504c69bdf0bc0704764ef"
 readonly APOUT_SHA256="489bc06dbb31163b5123033bebc0c071047194fddcbb37303d8e721a8961b6e3"
-readonly CRT0_457_SHA256="adc38ddc43a2b923aa7bc95debb5d499f94b5353a2ef358df567baa4437276aa"
-readonly LIBC_457_SHA256="cb09eb8a24c96dc43de6e5506cacb56635d6f59fc95cf5d24140e57d954705c6"
-readonly LIBM_457_SHA256="7a074b2a8702adf0f4f055a614134ceae2c5881ddf5def2d130358141ecd7e4f"
-readonly LD_457_SHA256="dcb80ac3fb3c685ee694127582ded989ccd1a7b47ec3c098786fb33504fe8f64"
-# Patch level 457 sysroot: pdp11_stuff release, built from TUHS tape 457.
-readonly SYSROOT_457_RELEASE="bsd-pl457-r5"
-readonly SYSROOT_457_TAR="2.11BSD_patch457-r5-sysroot.tar.xz"
-readonly SYSROOT_457_SHA256="d1b8e6309156937ecd6e128f2f7cc7ab1bf5a684214248068582de19de067791"
-readonly RELEASE_457_URL="https://github.com/charlieh0tel/pdp11_stuff/releases/download/${SYSROOT_457_RELEASE}"
-# Patch level 457 RA92 image and its SIMH config, from the same release.
-readonly IMAGE_457_XZ="2.11BSD_patch457-r5-default.ra92.xz"
-readonly IMAGE_457_SHA256="8e04e7bb43c3b70b20cbc27cde653ae797d24c827f2cad0285a076cfe6d9b4b3"
+readonly CRT0_500_SHA256="adc38ddc43a2b923aa7bc95debb5d499f94b5353a2ef358df567baa4437276aa"
+readonly LIBC_500_SHA256="506da08165f46253d5bb2bff81c81556d1ac6cfa46ba4b40d0ef665aa1911bae"
+readonly LIBM_500_SHA256="f48d224c6a1a9fab5e9c0dc83a42eb58b9ac6590e81821369c298245afe1cb31"
+readonly LD_500_SHA256="b2eacbd81563fd63034f3e42a509e602bd8cf64f53c7e083a340d6e787d5196f"
+# Patch level 500 sysroot: pdp11_stuff release.
+readonly SYSROOT_500_RELEASE="bsd-pl500-r1"
+readonly SYSROOT_500_TAR="2.11BSD_patch500-r1-sysroot.tar.xz"
+readonly SYSROOT_500_SHA256="2cbe11de94f13608ce0fda14c9225244c6ea93ba86bb9a0774ff723e9e94e2dd"
+readonly RELEASE_500_URL="https://github.com/charlieh0tel/pdp11_stuff/releases/download/${SYSROOT_500_RELEASE}"
+# Patch level 500 RA92 image and its SIMH config, from the same release.
+readonly IMAGE_500_XZ="2.11BSD_patch500-r1-default.ra92.xz"
+readonly IMAGE_500_SHA256="1a964932dc5ed40140aa0610ba47400079b7e81a3413db85f86275be8fd4c970"
 readonly TEST_INI="test.ini"
 readonly TEST_INI_SHA256="7dce420c7b75ab2781cf0e0d8a9137cad2942daa793ac707e9b5ed8360b6dd70"
 # Builds the Open SIMH pdp11 that built and tested the image, at the commit in
@@ -82,7 +82,7 @@ readonly SIMH_COMMIT_FILE="open-simh.commit"
 readonly SIMH_COMMIT_SHA256="02df02815cab54865a50257483911535a8bc94f28ea3a733d1f870db40a11db4"
 # scripts/guest.py runs the simulator named by PDP11_SIMH.
 export PDP11_SIMH="${TOOLS}/simh/pdp11"
-readonly IMAGE_457="disk.ra92"
+readonly IMAGE_500="disk.ra92"
 
 readonly COMPAT_DRIVER="${TOOLS}/bin/pdp11-2bsd-cc"
 # Links overlay programs (scripts/ovld.py) with COMPAT_DRIVER and the native ld.
@@ -164,14 +164,14 @@ harness() {
   PYTHONPATH="${HARNESS_PATH}" python3 "${HARNESS}/${name}.py" "$@"
 }
 
-# Make a scratch copy of the patch level 457 image in a directory, with an empty
+# Make a scratch copy of the patch level 500 image in a directory, with an empty
 # second disk for transfers.
 make_simh_scratch() {
   local -r image="$1"
   [[ -x "${PDP11_SIMH}" ]] || die "${PDP11_SIMH} not found: run stage simh"
   rm -rf "${image}"
   mkdir -p "${image}"
-  cp --sparse=always "${IMAGES}/${IMAGE_457}" "${image}/${IMAGE_457}"
+  cp --sparse=always "${IMAGES}/${IMAGE_500}" "${image}/${IMAGE_500}"
   cp "${IMAGES}/${TEST_INI}" "${image}/${TEST_INI}"
   cp "${HARNESS}/simh-scratch.ini" "${image}/scratch.ini"
   : >"${image}/transfer.dsk"

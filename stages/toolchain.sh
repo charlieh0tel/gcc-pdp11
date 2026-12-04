@@ -9,16 +9,16 @@ stage_fetch() {
     "${DL}/gnu/${GCC}.tar.xz" "${GCC_SHA256}"
   fetch_file "https://github.com/DoctorWkt/Apout/archive/${APOUT_COMMIT}.tar.gz" \
     "${DL}/apout/Apout-HEAD.tar.gz" "${APOUT_SHA256}"
-  fetch_file "${RELEASE_457_URL}/${SYSROOT_457_TAR}" "${DL}/pl457/${SYSROOT_457_TAR}" \
-    "${SYSROOT_457_SHA256}"
-  fetch_file "${RELEASE_457_URL}/${IMAGE_457_XZ}" "${DL}/pl457/${IMAGE_457_XZ}" \
-    "${IMAGE_457_SHA256}"
-  fetch_file "${RELEASE_457_URL}/${TEST_INI}" "${DL}/pl457/${TEST_INI}" \
+  fetch_file "${RELEASE_500_URL}/${SYSROOT_500_TAR}" "${DL}/pl500/${SYSROOT_500_TAR}" \
+    "${SYSROOT_500_SHA256}"
+  fetch_file "${RELEASE_500_URL}/${IMAGE_500_XZ}" "${DL}/pl500/${IMAGE_500_XZ}" \
+    "${IMAGE_500_SHA256}"
+  fetch_file "${RELEASE_500_URL}/${TEST_INI}" "${DL}/pl500/${TEST_INI}" \
     "${TEST_INI_SHA256}"
-  fetch_file "${RELEASE_457_URL}/${BUILD_SIMH}" "${DL}/pl457/${BUILD_SIMH}" \
+  fetch_file "${RELEASE_500_URL}/${BUILD_SIMH}" "${DL}/pl500/${BUILD_SIMH}" \
     "${BUILD_SIMH_SHA256}"
-  fetch_file "${RELEASE_457_URL}/${SIMH_COMMIT_FILE}" \
-    "${DL}/pl457/${SIMH_COMMIT_FILE}" "${SIMH_COMMIT_SHA256}"
+  fetch_file "${RELEASE_500_URL}/${SIMH_COMMIT_FILE}" \
+    "${DL}/pl500/${SIMH_COMMIT_FILE}" "${SIMH_COMMIT_SHA256}"
 }
 
 stage_binutils() {
@@ -71,32 +71,38 @@ stage_apout() {
     || die "apout failed: ${BUILD}/apout.log"
 }
 
-# Unpack the patch level 457 image, which is never modified.
+# Unpack the patch level 500 image, which is never modified.
 stage_simh() {
   mkdir -p "${BUILD}"
-  bash "${DL}/pl457/${BUILD_SIMH}" "$(<"${DL}/pl457/${SIMH_COMMIT_FILE}")" \
+  bash "${DL}/pl500/${BUILD_SIMH}" "$(<"${DL}/pl500/${SIMH_COMMIT_FILE}")" \
     "${SRC}/open-simh" "${PDP11_SIMH}" >"${BUILD}/simh.log" 2>&1 \
     || die "simh failed: ${BUILD}/simh.log"
 }
 
 stage_image() {
   mkdir -p "${IMAGES}"
-  xz -dc "${DL}/pl457/${IMAGE_457_XZ}" >"${IMAGES}/${IMAGE_457}"
-  cp "${DL}/pl457/${TEST_INI}" "${IMAGES}/${TEST_INI}"
+  xz -dc "${DL}/pl500/${IMAGE_500_XZ}" >"${IMAGES}/${IMAGE_500}"
+  cp "${DL}/pl500/${TEST_INI}" "${IMAGES}/${TEST_INI}"
 }
 
 # Make an archive of native libc.a usable with GNU ld, which rescans an archive
-# until nothing more is pulled. In the native order, doprnt.o follows fakcu.o, so
-# a program with sprintf and exit would pull the empty _cleanup in fakcu.o, then
-# the real one in findiop.o through strout.o. Moving every member after fakcu.o to
-# just before strout.o puts fakcu.o last, and keeps fltpr.o, doprnt.o, and
-# ffltpr.o in order.
+# until nothing more is pulled, where the native ld makes one pass.
+# - Both findfp.o, with stdio, and fakcu.o, empty, define _cleanup, which exit.o
+#   calls. A program can pull fakcu.o and, on a later pass, findfp.o: two
+#   definitions. Without fakcu.o, every program gets findfp.o, about 1.3K more
+#   text for a program without stdio.
+# - Both pfcom.o, with floating point output, and fpfcom.o, without, define
+#   __pfcom, which vfprintf.o between them calls. pfcom.o also defines fltused,
+#   which acvt.o and ecvt.o, after fpfcom.o, refer to. Moving them to just before
+#   pfcom.o makes their reference known when the first pass reaches it.
 index_libc() {
   local -r archive="$1"
-  local -a members
-  mapfile -t members < <("${TOOLS}/bin/${TARGET}-ar" t "${archive}" \
-    | sed '1,/^fakcu\.o$/d')
-  "${TOOLS}/bin/${TARGET}-ar" mb strout.o "${archive}" "${members[@]}"
+  local -r ar="${TOOLS}/bin/${TARGET}-ar"
+  "${ar}" d "${archive}" fakcu.o
+  "${ar}" mb pfcom.o "${archive}" acvt.o ecvt.o
+  # ar exits 0 and moves nothing if a member is missing.
+  [[ "$("${ar}" t "${archive}" | grep -A2 -x acvt.o)" \
+    == $'acvt.o\necvt.o\npfcom.o' ]] || die "could not reorder ${archive}"
   "${TOOLS}/bin/${TARGET}-ranlib" "${archive}"
 }
 
@@ -125,19 +131,19 @@ stage_hello() {
     "${HELLO_DIR}/hello.o" "${HELLO_DIR}/main_stub.o"
 }
 
-# Unpack the patch level 457 sysroot, check its native crt0.o, libc.a, libm.a,
+# Unpack the patch level 500 sysroot, check its native crt0.o, libc.a, libm.a,
 # and ld, and index copies of the archives.
 stage_sysroot() {
   rm -rf "${SYSROOT:?}"
   mkdir -p "${SYSROOT}/cross"
-  tar xJf "${DL}/pl457/${SYSROOT_457_TAR}" -C "${SYSROOT}"
+  tar xJf "${DL}/pl500/${SYSROOT_500_TAR}" -C "${SYSROOT}"
   local -r files=(lib/crt0.o lib/libc.a usr/lib/libm.a bin/ld)
-  local -r hashes=("${CRT0_457_SHA256}" "${LIBC_457_SHA256}" "${LIBM_457_SHA256}"
-    "${LD_457_SHA256}")
+  local -r hashes=("${CRT0_500_SHA256}" "${LIBC_500_SHA256}" "${LIBM_500_SHA256}"
+    "${LD_500_SHA256}")
   local i
   for i in "${!files[@]}"; do
     hash_matches "${SYSROOT}/${files[i]}" "${hashes[i]}" \
-      || die "${files[i]} is not the expected patch level 457 file"
+      || die "${files[i]} is not the expected patch level 500 file"
   done
   cp "${SYSROOT}/lib/libc.a" "${SYSROOT}/usr/lib/libm.a" \
     "${SYSROOT}/cross/"
