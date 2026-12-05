@@ -11,6 +11,11 @@
 #undef ECHO
 #undef NOFLSH
 #undef TOSTOP
+/* Native local mode bits, defined from the sgtty TOSTOP and NOFLSH. */
+#undef LTOSTOP
+#undef LNOFLSH
+#define LTOSTOP ((int)(0x00400000UL >> 16))
+#define LNOFLSH ((int)(0x80000000UL >> 16))
 
 typedef unsigned short tcflag_t;
 typedef unsigned char cc_t;

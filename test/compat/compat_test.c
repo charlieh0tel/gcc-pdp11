@@ -56,6 +56,8 @@ static_assert(USHRT_MAX == 65535U, "USHRT_MAX type");
 static_assert(INT_MAX == 32767, "INT_MAX");
 static_assert(TIOCGETP == 0x40067408L, "TIOCGETP uses group t");
 static_assert(TIOCSETN == 0x8006740aL, "TIOCSETN uses group t");
+static_assert(LTOSTOP == 0x0040, "native LTOSTOP after termios.h");
+static_assert(LNOFLSH == (int)0x8000, "native LNOFLSH after termios.h");
 
 static int failures;
 

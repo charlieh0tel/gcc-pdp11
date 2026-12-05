@@ -39,7 +39,9 @@ driver links 0411, or 0410 with `-Wl,-n`, in the order
     `WCOREDUMP` (now bit `0200` of the status), and no
     `_POSIX_VERSION` (now `198808L` in `unistd.h`).
   - `sys/ioctl.h`: `ECHO`, `NOFLSH`, and `TOSTOP` are `sgtty` flags with other values
-    than in `termios.h`. `termios.h` keeps its values in either include order.
+    than in `termios.h`. `termios.h` keeps its values in either include order, and
+    defines `LTOSTOP` and `LNOFLSH`, which native `sys/ioctl.h` derives from the
+    `sgtty` flags, with their native values.
   - `sys/time.h`: defines `struct timespec`, so `time.h` includes it rather than
     defining it again, which C before C23 rejects.
 - Added or replaced in `libcompat.a`:
