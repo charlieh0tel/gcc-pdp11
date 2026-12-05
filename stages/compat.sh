@@ -8,8 +8,8 @@
 # and then satisfies __fmt_float from nofltfmt, not fltfmt. The printf entry points
 # come before vfmt so that it is pulled in the same pass.
 readonly COMPAT_MEMBERS=(math strtod difftime fltfmt vfprintf vsnprintf vfmt nofltfmt
-  alloc asprintf assert bsearch calloc exit getline libgen locale memchr memcmp
-  putenv setjmp stdio stdlib strcmp string strncmp strsignal strtoll termios time unistd wchar wctype
+  alloc asprintf assert bsearch calloc exit getline libgen locale memccpy memchr memcmp
+  memcpy memset putenv setjmp stdio stdlib strcmp string strncmp strsignal strtoll termios time unistd wchar wctype
   wrap)
 # Members that return to their caller after calling a function pointer, so they
 # need csv frames to restore the caller's overlay.

@@ -491,6 +491,30 @@ static void test_high_bytes(void) {
   check("memchr high", memchr(with_high, 0251, 3) == with_high + 1);
   check("memchr negative", memchr(with_high, -87, 3) == with_high + 1);
   check("memchr bound", memchr(with_high, 'y', 2) == NULL);
+  char copied[3];
+  check("memccpy high", memccpy(copied, with_high, 0251, 3) == copied + 2);
+  check("memccpy bound", memccpy(copied, with_high, 'y', 2) == NULL);
+}
+
+/* Counts of 32768 and more, which native memset and memcpy treat as negative. The
+   count is volatile so that GCC calls the functions. */
+static void test_large_counts(void) {
+  static volatile size_t large = 32768U;
+  unsigned char *block = malloc(large + 1);
+  if (block == NULL) {
+    fail("large block", "no memory");
+    return;
+  }
+  memset(block, 'x', large + 1);
+  check("memset large", block[0] == 'x' && block[large] == 'x');
+  memset(block, 0, large + 1);
+  check("memset large zero", block[0] == 0 && block[large] == 0);
+  /* Compat memcpy is native bcopy, which allows overlap. */
+  block[0] = 'a';
+  block[large] = 'z';
+  memcpy(block + 1, block, large);
+  check("memcpy large", block[1] == 'a' && block[large] == 0);
+  free(block);
 }
 
 static void test_math(void) {
@@ -712,6 +736,7 @@ int main(void) {
   test_search();
   test_string();
   test_high_bytes();
+  test_large_counts();
   test_posix_additions();
   test_libgen();
   test_allocator();

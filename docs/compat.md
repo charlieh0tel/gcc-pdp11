@@ -46,8 +46,10 @@ driver links 0411, or 0410 with `-Wl,-n`, in the order
     defining it again, which C before C23 rejects.
 - Added or replaced in `libcompat.a`:
   - Replaced: the `printf` family, which returns a count and handles `%lld`, `%zu`,
-    `%td`, and `%jd`. `exit`, with `atexit`. `strcmp`, `strncmp`, `memcmp`, and `memchr`,
-    because native code compares signed bytes. GCC folds constant calls as unsigned.
+    `%td`, and `%jd`. `exit`, with `atexit`. `strcmp`, `strncmp`, `memcmp`, `memchr`, and
+    `memccpy`, because native code compares signed bytes. GCC folds constant calls as
+    unsigned. `memset` and `memcpy`, because native code stops at a count of 32768;
+    they call native `bzero` and `bcopy`.
     `setjmp` and `longjmp`, because native `longjmp` restores `r2` to `r4` by walking `csv`
     frames, and GCC code faults or gets wrong values. `longjmp` also maps the overlay
     that called `setjmp`, from `__ovno` saved in word 8 of the `jmp_buf`. `getpgrp`
