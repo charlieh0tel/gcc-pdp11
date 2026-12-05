@@ -243,7 +243,11 @@ int __fmt_format(struct sink *sink, const char *fmt, va_list args) {
         format_integer(sink, &args, 'x', SIZE_INT, flags, width, precision);
         break;
       case 'n':
-        *va_arg(args, int *) = sink->count;
+        /* short, size_t, and ptrdiff_t are the size of int. */
+        if (size == SIZE_CHAR) *va_arg(args, signed char *) = sink->count;
+        else if (size == SIZE_LONG) *va_arg(args, long *) = sink->count;
+        else if (size == SIZE_LONG_LONG) *va_arg(args, long long *) = sink->count;
+        else *va_arg(args, int *) = sink->count;
         break;
       case 'e':
       case 'E':

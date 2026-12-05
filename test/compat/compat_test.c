@@ -135,6 +135,21 @@ static void test_others(void) {
   FORMAT("0x10", "%p", (void *)16);
   FORMAT("abc", "abc%n", &position);
   check("%n", position == 3);
+  /* Each %n stores only the size its length modifier names. */
+  union {
+    signed char byte[2];
+    long whole;
+    long long longer;
+  } stored;
+  stored.byte[1] = 0x55;
+  FORMAT("abcd", "abcd%hhn", &stored.byte[0]);
+  check("%hhn", stored.byte[0] == 4 && stored.byte[1] == 0x55);
+  stored.whole = 0x11112222L;
+  FORMAT("abcde", "abcde%ln", &stored.whole);
+  check("%ln", stored.whole == 5);
+  stored.longer = 0x1111222233334444LL;
+  FORMAT("abcdef", "abcdef%lln", &stored.longer);
+  check("%lln", stored.longer == 6);
 }
 
 static void test_floats(void) {
