@@ -102,6 +102,7 @@ driver links 0411, or 0410 with `-Wl,-n`, in the order
   with native `printf`. `vfmt.o` and `vfprintf.o` are 2582 bytes of that. Native
   `vfprintf.o`, `printf.o`, and `fpfcom.o` are 1248. `vfmt.c` divides by bytes so that
   it does not link libgcc 32-bit division.
-- Stage `compat_test`: `test/compat/compat_test.c` at `-O0`, `-O1`, `-O2`, and `-Os`, as
-  0410 and 0411, on `PDP11_HOST`. Passes on `pdp1183` and `pdp1153` at patch level
-  457, and on SIMH at patch level 500.
+- Stage `compat_test`: `test/compat/compat_test.c` and `compat_stdio_test.c` at `-O0`,
+  `-O1`, `-O2`, and `-Os`, as 0410 and 0411, on `PDP11_HOST`. Two programs, so that
+  each fits 64K at `-O0`. Both pass on SIMH at patch level 500. At patch level 457, the
+  test, then one program with fewer checks, passed on `pdp1183` and `pdp1153`.

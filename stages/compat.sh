@@ -81,21 +81,24 @@ EOF
 EOF
 }
 
-# Build the compat test at each optimization level as 0410 and 0411, check which
-# programs get real floating point output, and run the test on a real machine.
+# Build the compat tests at each optimization level as 0410 and 0411, check which
+# programs get real floating point output, and run the tests on a real machine.
 stage_compat_test() {
   local -r test_dir="${BUILD}/compat/test"
   local -r source="${REPO}/test/compat"
   local -a files=()
-  local level
+  local level program
   rm -rf "${test_dir}"
   mkdir -p "${test_dir}"
-  for level in ${ABI_LEVELS}; do
-    "${COMPAT_DRIVER}" "-${level}" -Wall -Wextra -Werror -Wl,-n \
-      -o "${test_dir}/compat-${level}.0410" "${source}/compat_test.c" -lm
-    "${COMPAT_DRIVER}" "-${level}" -Wall -Wextra -Werror \
-      -o "${test_dir}/compat-${level}.0411" "${source}/compat_test.c" -lm
-    files+=("${test_dir}/compat-${level}.0410" "${test_dir}/compat-${level}.0411")
+  for program in compat compat_stdio; do
+    for level in ${ABI_LEVELS}; do
+      "${COMPAT_DRIVER}" "-${level}" -Wall -Wextra -Werror -Wl,-n \
+        -o "${test_dir}/${program}-${level}.0410" "${source}/${program}_test.c" -lm
+      "${COMPAT_DRIVER}" "-${level}" -Wall -Wextra -Werror \
+        -o "${test_dir}/${program}-${level}.0411" "${source}/${program}_test.c" -lm
+      files+=("${test_dir}/${program}-${level}.0410"
+        "${test_dir}/${program}-${level}.0411")
+    done
   done
   "${COMPAT_DRIVER}" -Os -o "${test_dir}/nofloat" "${source}/compat_nofloat.c"
   "${COMPAT_DRIVER}" -c -o "${test_dir}/termios_first.o" "${source}/compat_termios_first.c"

@@ -43,6 +43,8 @@
 #include <wchar.h>
 #include <wctype.h>
 
+#include "check.h"
+
 /* The bounds tests truncate on purpose. */
 #pragma GCC diagnostic ignored "-Wformat-truncation"
 
@@ -59,8 +61,6 @@ static_assert(TIOCSETN == 0x8006740aL, "TIOCSETN uses group t");
 static_assert(LTOSTOP == 0x0040, "native LTOSTOP after termios.h");
 static_assert(LNOFLSH == (int)0x8000, "native LNOFLSH after termios.h");
 
-static int failures;
-
 /* Functions the compat headers rename to declare again, with their types. */
 static void (*const zero_bytes)(void *, size_t) = bzero;
 static int (*const close_directory)(DIR *) = closedir;
@@ -73,15 +73,6 @@ static struct servent *(*const service_entry)(void) = getservent;
 static int (*const set_password_open)(int) = setpassent;
 static void (*const set_password_file)(const char *) = setpwfile;
 static long (*const database_order)(DBM *, datum) = dbm_forder;
-
-static void fail(const char *name, const char *detail) {
-  printf("FAIL %s: %s\n", name, detail);
-  failures++;
-}
-
-static void check(const char *name, int condition) {
-  if (!condition) fail(name, "false");
-}
 
 static void check_format(const char *expected, int count, const char *actual) {
   if (strcmp(expected, actual) != 0) fail(expected, actual);
@@ -212,75 +203,6 @@ static void test_bounds(void) {
   check("asprintf", asprintf(&allocated, "%d-%s", 7, "x") == 3);
   check("asprintf text", strcmp(allocated, "7-x") == 0);
   free(allocated);
-}
-
-static void test_stdio(void) {
-  static const char name[] = "cmp.tmp";
-  char *line = NULL;
-  size_t size = 0;
-  fpos_t position;
-  FILE *file = fopen(name, "wb+");
-  if (file == NULL) {
-    fail("fopen wb+", strerror(errno));
-    return;
-  }
-  check("fprintf count", fprintf(file, "one\ntwo%d\nlast", 2) == 13);
-  rewind(file);
-  check("getline 1", getline(&line, &size, file) == 4);
-  check("getline text", strcmp(line, "one\n") == 0);
-  check("fgetpos", fgetpos(file, &position) == 0 && position == 4);
-  check("getline 2", getline(&line, &size, file) == 5);
-  check("fsetpos", fsetpos(file, &position) == 0);
-  check("(getc)", (getc)(file) == 't');
-  check("(ferror)", (ferror)(file) == 0);
-  check("(fileno)", (fileno)(file) > 2);
-  fclose(file);
-  file = fopen(name, "rb");
-  check("fopen rb", file != NULL);
-  fclose(file);
-  check("remove", remove(name) == 0);
-  check("removed", access(name, F_OK) < 0);
-  check("mkdir", mkdir(name, 0700) == 0);
-  check("remove directory", remove(name) == 0 && access(name, F_OK) < 0);
-  free(line);
-
-  /* Unbuffered output goes through a temporary buffer when it fits, and is
-     written directly when it does not. */
-  file = fopen("/dev/null", "w");
-  check("fopen null", file != NULL);
-  setbuf(file, NULL);
-  check("unbuffered short", fprintf(file, "%5s", "x") == 5);
-  check("unbuffered long", fprintf(file, "%300s", "x") == 300);
-  check("unbuffered flag", (file->_flags & __SNBF) != 0);
-  fclose(file);
-
-  /* A count that wraps past INT_MAX must not write from the temporary buffer.
-     The width is volatile so that GCC does not reject the format. */
-  static volatile int wide = 20000;
-  file = fopen(name, "w+");
-  check("fopen w+", file != NULL);
-  setbuf(file, NULL);
-  fprintf(file, "%*s%*s", wide, "", wide, "");
-  rewind(file);
-  long total = 0, others = 0;
-  int c;
-  while ((c = getc(file)) != EOF) {
-    total++;
-    if (c != ' ') others++;
-  }
-  check("unbuffered wrap", total == 40000 && others == 0);
-  /* A line longer than SSIZE_MAX fails, and the buffer size does not wrap. */
-  rewind(file);
-  static volatile size_t largest = (size_t)SSIZE_MAX + 1;
-  size = largest;
-  line = malloc(size);
-  check("getline buffer", line != NULL);
-  errno = 0;
-  check("getline too long", getline(&line, &size, file) == -1 && errno == ENOMEM);
-  check("getline size", size == (size_t)SSIZE_MAX + 1);
-  free(line);
-  fclose(file);
-  remove(name);
 }
 
 static void test_ctype(void) {
@@ -841,13 +763,6 @@ static void test_wrappers(void) {
   unlink("cmpdb.pag");
 }
 
-static void print_result(void) {
-  if (failures == 0)
-    printf("compat: ok\n");
-  else
-    printf("compat: %d failed\n", failures);
-}
-
 int main(void) {
   assert(sizeof(int) == 2);
   check("atexit", atexit(print_result) == 0);
@@ -855,7 +770,6 @@ int main(void) {
   test_others();
   test_floats();
   test_bounds();
-  test_stdio();
   test_ctype();
   test_stdlib();
   test_search();
