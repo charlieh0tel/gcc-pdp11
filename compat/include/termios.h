@@ -9,13 +9,19 @@
 /* Native sys/ioctl.h has sgtty flags with these names and other values. With it
    included here, its guard keeps the POSIX values in either include order. */
 #undef ECHO
+#undef FLUSHO
 #undef NOFLSH
+#undef PENDIN
 #undef TOSTOP
-/* Native local mode bits, defined from the sgtty TOSTOP and NOFLSH. */
-#undef LTOSTOP
+/* Native local mode bits, defined from the sgtty flags above. */
+#undef LFLUSHO
 #undef LNOFLSH
-#define LTOSTOP ((int)(0x00400000UL >> 16))
+#undef LPENDIN
+#undef LTOSTOP
+#define LFLUSHO ((int)(0x00800000UL >> 16))
 #define LNOFLSH ((int)(0x80000000UL >> 16))
+#define LPENDIN ((int)(0x20000000UL >> 16))
+#define LTOSTOP ((int)(0x00400000UL >> 16))
 
 typedef unsigned short tcflag_t;
 typedef unsigned char cc_t;
@@ -32,7 +38,12 @@ typedef unsigned short speed_t;
 #define VSTOP 8
 #define VMIN 9
 #define VTIME 10
-#define NCCS 11
+#define VDSUSP 11
+#define VREPRINT 12
+#define VDISCARD 13
+#define VWERASE 14
+#define VLNEXT 15
+#define NCCS 16
 
 /* c_iflag */
 #define BRKINT 0x0001
@@ -51,6 +62,7 @@ typedef unsigned short speed_t;
 /* c_oflag */
 #define OPOST 0x0001
 #define ONLCR 0x0002
+#define OXTABS 0x0004
 
 /* c_cflag */
 #define CS5 0x0000
@@ -64,6 +76,7 @@ typedef unsigned short speed_t;
 #define PARODD 0x0020
 #define HUPCL 0x0040
 #define CLOCAL 0x0080
+#define CRTSCTS 0x0100
 
 /* c_lflag */
 #define ECHO 0x0001
@@ -75,6 +88,11 @@ typedef unsigned short speed_t;
 #define ISIG 0x0040
 #define NOFLSH 0x0080
 #define TOSTOP 0x0100
+#define ECHOKE 0x0200
+#define ECHOPRT 0x0400
+#define ECHOCTL 0x0800
+#define FLUSHO 0x1000
+#define PENDIN 0x2000
 
 /* Actions for tcsetattr. */
 #define TCSANOW 0

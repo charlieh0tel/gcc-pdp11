@@ -60,6 +60,8 @@ static_assert(TIOCGETP == 0x40067408L, "TIOCGETP uses group t");
 static_assert(TIOCSETN == 0x8006740aL, "TIOCSETN uses group t");
 static_assert(LTOSTOP == 0x0040, "native LTOSTOP after termios.h");
 static_assert(LNOFLSH == (int)0x8000, "native LNOFLSH after termios.h");
+static_assert(LFLUSHO == 0x0080, "native LFLUSHO after termios.h");
+static_assert(LPENDIN == 0x2000, "native LPENDIN after termios.h");
 
 /* Functions the compat headers rename to declare again, with their types. */
 static void (*const zero_bytes)(void *, size_t) = bzero;
@@ -762,6 +764,44 @@ static void test_terminal(void) {
   check("cbreak", !(read_back.c_lflag & ICANON) && (read_back.c_lflag & ISIG));
   check("no echo", !(read_back.c_lflag & ECHO));
   check("VTIME stored", read_back.c_cc[VTIME] == 1 && read_back.c_cc[VMIN] == 0);
+  const int other = dup(STDIN_FILENO);
+  check("VMIN for each descriptor", other >= 0 && tcgetattr(other, &read_back) == 0 &&
+                                        read_back.c_cc[VMIN] == 1);
+  close(other);
+
+  /* Settings in the local mode word and the local characters. */
+  struct ltchars local_characters;
+  int local = 0;
+  int original_local = 0;
+  check("original local mode", ioctl(STDIN_FILENO, TIOCLGET, &original_local) == 0);
+  changed = original;
+  changed.c_lflag |= TOSTOP | NOFLSH;
+  changed.c_cc[VSUSP] = 031;
+  changed.c_cc[VWERASE] = 027;
+  check("tcsetattr drain", tcsetattr(STDIN_FILENO, TCSADRAIN, &changed) == 0);
+  check("tcgetattr local", tcgetattr(STDIN_FILENO, &read_back) == 0);
+  check("local mode", ioctl(STDIN_FILENO, TIOCLGET, &local) == 0);
+  check("local characters", ioctl(STDIN_FILENO, TIOCGLTC, &local_characters) == 0);
+  tcsetattr(STDIN_FILENO, TCSANOW, &original);
+  /* The driver sets LPENDIN and LFLUSHO itself, so they may change. */
+  enum { DRIVER_STATE = LPENDIN | LFLUSHO };
+  int restored_local = 0;
+  if (ioctl(STDIN_FILENO, TIOCLGET, &restored_local) != 0 ||
+      (restored_local & ~DRIVER_STATE) != (original_local & ~DRIVER_STATE)) {
+    char detail[32];
+    snprintf(detail, sizeof detail, "%#x, not %#x", restored_local, original_local);
+    fail("local mode restored", detail);
+  }
+  check("driver TOSTOP NOFLSH", (local & (LTOSTOP | LNOFLSH)) == (LTOSTOP | LNOFLSH));
+  check("driver VSUSP", local_characters.t_suspc == 031);
+  check("TOSTOP NOFLSH", (read_back.c_lflag & (TOSTOP | NOFLSH)) == (TOSTOP | NOFLSH));
+  check("VSUSP VWERASE", read_back.c_cc[VSUSP] == 031 && read_back.c_cc[VWERASE] == 027);
+  errno = 0;
+  check("bad action", tcsetattr(STDIN_FILENO, 99, &original) == -1 && errno == EINVAL);
+  changed = original;
+  errno = 0;
+  check("bad speed", cfsetospeed(&changed, B38400 + 1) == -1 && errno == EINVAL &&
+                         changed.c_ospeed == original.c_ospeed);
   check("restored", tcgetattr(STDIN_FILENO, &read_back) == 0 &&
                         read_back.c_lflag == original.c_lflag);
   cfmakeraw(&changed);

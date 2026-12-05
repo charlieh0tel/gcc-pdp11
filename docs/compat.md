@@ -44,10 +44,11 @@ driver links 0411, or 0410 with `-Wl,-n`, in the order
     `WIFCONTINUED` (always 0: the kernel never reports a continued child), no
     `WCOREDUMP` (now bit `0200` of the status), and no
     `_POSIX_VERSION` (now `198808L` in `unistd.h`).
-  - `sys/ioctl.h`: `ECHO`, `NOFLSH`, and `TOSTOP` are `sgtty` flags with other values
-    than in `termios.h`. `termios.h` keeps its values in either include order, and
-    defines `LTOSTOP` and `LNOFLSH`, which native `sys/ioctl.h` derives from the
-    `sgtty` flags, with their native values.
+  - `sys/ioctl.h`: `ECHO`, `FLUSHO`, `NOFLSH`, `PENDIN`, and `TOSTOP` are `sgtty`
+    flags with other values than in `termios.h`. `termios.h` keeps its values in
+    either include order, and defines `LFLUSHO`, `LNOFLSH`, `LPENDIN`, and `LTOSTOP`,
+    which native `sys/ioctl.h` derives from the `sgtty` flags, with their native
+    values.
   - `sys/time.h`: defines `struct timespec`, so `time.h` includes it rather than
     defining it again, which C before C23 rejects.
 - Added or replaced in `libcompat.a`:
@@ -93,8 +94,12 @@ driver links 0411, or 0410 with `-Wl,-n`, in the order
     `wctype`, `iswctype`, and the `isw` functions.
   - Wrappers for struct return: `dbm_fetch`, `dbm_firstkey`, `dbm_nextkey`,
     `inet_makeaddr`.
-  - `termios.h` over `TIOCGETP`, `TIOCSETP`, `TIOCSETN`, `TIOCGETC`, and `TIOCSETC`.
-- Limits: `VMIN` and `VTIME` are stored, and `read` ignores them. `copysign` sees no
+  - `termios.h` over the `sgtty` mode word, the local mode word, `tchars`, and
+    `ltchars`, mapped as 4.4BSD `tty_compat.c` does; the comment in
+    `compat/lib/termios.c` lists the mapping. `TCSADRAIN` waits for `TIOCOUTQ` to
+    reach 0. Bad actions and speeds fail with `EINVAL`. No driver equivalent: `IXON`
+    off, `ECHOK`, `ECHONL`, `IEXTEN` off, parity, character size, and stop bits.
+- Limits: `VMIN` and `VTIME` are stored for each descriptor, and `read` ignores them. `copysign` sees no
   negative zero, which the format lacks. `CLOCK_MONOTONIC` reads the time of day, as
   the system has no monotonic clock. `mktime` gives a time in a gap the clock skips
   the offset before the gap, and a time that occurs twice the earlier instant; for a
