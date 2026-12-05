@@ -304,7 +304,22 @@ static void test_stdlib(void) {
   check("strtoll hex", strtoll("0x10", NULL, 0) == 16);
   check("strtoll octal", strtoll("010", NULL, 0) == 8);
   check("strtoull", strtoull("18446744073709551615", NULL, 10) == ULLONG_MAX);
-  check("strtoll over", strtoll("9223372036854775808", NULL, 10) == LLONG_MAX);
+  errno = 0;
+  check("strtoll over", strtoll("9223372036854775808", NULL, 10) == LLONG_MAX &&
+                            errno == ERANGE);
+  errno = 0;
+  check("strtoll under", strtoll("-9223372036854775809", NULL, 10) == LLONG_MIN &&
+                             errno == ERANGE);
+  errno = 0;
+  check("strtoll min", strtoll("-9223372036854775808", NULL, 10) == LLONG_MIN &&
+                           errno == 0);
+  check("strtoull over", strtoull("18446744073709551616", NULL, 10) == ULLONG_MAX &&
+                             errno == ERANGE);
+  errno = 0;
+  check("strtoull wrap", strtoull("36893488147419103232", NULL, 10) == ULLONG_MAX &&
+                             errno == ERANGE);
+  errno = 0;
+  check("strtoll base", strtoll("12", &end, 1) == 0 && errno == EINVAL);
   check("atoll", atoll("1234567890123") == 1234567890123LL);
   check("strtod", strtod("12.5e1x", &end) == 125.0 && *end == 'x');
   check("strtod none", strtod("abc", &end) == 0 && *end == 'a');
