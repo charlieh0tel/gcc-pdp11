@@ -581,6 +581,9 @@ static void test_math(void) {
   check("sqrt", sqrt(16.0) == 4.0);
   check("floor", floor(-1.5) == -2.0 && ceil(1.5) == 2.0);
   check("isnan", !isnan(1.0) && isfinite(1.0));
+  int evaluated = 0;
+  check("isfinite once", isfinite((double)++evaluated) && !isinf((double)++evaluated) &&
+                             !isnan((double)++evaluated) && evaluated == 3);
 }
 
 static jmp_buf jump_target;

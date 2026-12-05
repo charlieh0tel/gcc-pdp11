@@ -10,9 +10,10 @@
 #define M_PI_2 1.57079632679489661923
 #define M_SQRT2 1.41421356237309504880
 
-#define isfinite(x) 1
-#define isinf(x) 0
-#define isnan(x) 0
+/* Each evaluates its argument once, as the function forms would. */
+#define isfinite(x) ((void)(x), 1)
+#define isinf(x) ((void)(x), 0)
+#define isnan(x) ((void)(x), 0)
 #define signbit(x) ((x) < 0)
 
 double acos(double);
