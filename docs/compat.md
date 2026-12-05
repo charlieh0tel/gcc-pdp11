@@ -65,7 +65,7 @@ driver links 0411, or 0410 with `-Wl,-n`, in the order
     `malloc`, `calloc`, `realloc`, and `free`, wrapped with names from `stdlib.h`,
     because native `free(NULL)` and `realloc(NULL, n)` corrupt the allocator, and
     `malloc(0)` returns null. Native libc members still call the native functions.
-    `setlocale` and `localeconv`, for the C locale only.
+    `setlocale`, for the C locale only, because native `setlocale` rejects `"POSIX"`.
     `closedir`, which returns 0.
   - Added: `asprintf`, `vasprintf`, `getline`, `getdelim`,
     `strtod`, `strtoll`, `strtoull`, `atoll`, `div`, `ldiv`, `lldiv`, `labs`, `llabs`,

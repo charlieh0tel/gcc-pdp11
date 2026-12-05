@@ -315,7 +315,12 @@ static void test_stdlib(void) {
   free(NULL);
   check("reallocarray over", reallocarray(NULL, 32768U, 4) == NULL);
   check("setlocale", strcmp(setlocale(LC_ALL, ""), "C") == 0);
+  check("setlocale POSIX", strcmp(setlocale(LC_NUMERIC, "POSIX"), "C") == 0);
+  check("setlocale category", setlocale(99, "C") == NULL);
+  check("setlocale other", setlocale(LC_ALL, "fr_FR") == NULL);
   check("localeconv", localeconv()->decimal_point[0] == '.');
+  check("localeconv fields", localeconv()->frac_digits == CHAR_MAX &&
+                                 *localeconv()->currency_symbol == '\0');
   static char assignment[] = "COMPAT_VALUE=7";
   check("putenv", putenv(assignment) == 0);
   check("getenv", strcmp(getenv("COMPAT_VALUE"), "7") == 0);

@@ -1,24 +1,13 @@
-/* Only the C locale. */
+/* Native localeconv returns the full C locale lconv. Native setlocale does not
+   take "POSIX"; lib/locale.c replaces it. */
 #ifndef _COMPAT_LOCALE_H_
 #define _COMPAT_LOCALE_H_
 
+#include_next <locale.h>
+
+/* The native header defines NULL as 0. */
+#undef NULL
+#define __need_NULL
 #include <stddef.h>
-
-#define LC_ALL 0
-#define LC_COLLATE 1
-#define LC_CTYPE 2
-#define LC_MONETARY 3
-#define LC_NUMERIC 4
-#define LC_TIME 5
-
-/* The fields programs read. All others are absent. */
-struct lconv {
-  char *decimal_point;
-  char *thousands_sep;
-  char *grouping;
-};
-
-char *setlocale(int, const char *);
-struct lconv *localeconv(void);
 
 #endif
