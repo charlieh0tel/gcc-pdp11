@@ -654,6 +654,32 @@ static void test_setjmp(void) {
   check("longjmp register", in_register == 77);
 }
 
+/* sigsetjmp evaluates its second argument, and siglongjmp restores the signal
+   mask only if sigsetjmp saved it. */
+static void test_sigsetjmp(void) {
+  static sigjmp_buf target;
+  const long original = sigblock(0L);
+  volatile int counter = 0;
+  if (sigsetjmp(target, ++counter) == 0) {
+    sigblock(sigmask(SIGUSR2));
+    siglongjmp(target, 1);
+  }
+  check("sigsetjmp argument", counter == 1);
+  check("siglongjmp restores", sigblock(0L) == original);
+  if (sigsetjmp(target, 0) == 0) {
+    sigblock(sigmask(SIGUSR2));
+    siglongjmp(target, 1);
+  }
+  check("siglongjmp keeps", sigblock(0L) == (original | sigmask(SIGUSR2)));
+  sigsetmask(original);
+  if (_setjmp(target) == 0) {
+    sigblock(sigmask(SIGUSR2));
+    _longjmp(target, 1);
+  }
+  check("_longjmp keeps", sigblock(0L) == (original | sigmask(SIGUSR2)));
+  sigsetmask(original);
+}
+
 static volatile sig_atomic_t signal_seen;
 
 static void on_signal(int number) { signal_seen = number; }
@@ -807,6 +833,7 @@ int main(void) {
   test_allocator();
   test_math();
   test_setjmp();
+  test_sigsetjmp();
   test_longjmp_registers();
   test_signals();
   test_process();

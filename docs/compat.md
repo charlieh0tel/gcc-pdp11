@@ -58,7 +58,9 @@ driver links 0411, or 0410 with `-Wl,-n`, in the order
     they call native `bzero` and `bcopy`.
     `setjmp` and `longjmp`, because native `longjmp` restores `r2` to `r4` by walking `csv`
     frames, and GCC code faults or gets wrong values. `longjmp` also maps the overlay
-    that called `setjmp`, from `__ovno` saved in word 8 of the `jmp_buf`. `getpgrp`
+    that called `setjmp`, from `__ovno` saved in word 8 of the `jmp_buf`. Word 9 is
+    nonzero if `setjmp`, or `sigsetjmp` with a nonzero second argument, saved the
+    signal mask, which `longjmp` then restores. `_setjmp` does not save it. `getpgrp`
     takes no argument. `setenv` and `unsetenv`, with `putenv`, which native libc
     lacks: `putenv` keeps the caller's string, and native `unsetenv` returns
     nothing. They fail with `EINVAL` for a bad name.

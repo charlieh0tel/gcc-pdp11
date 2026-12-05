@@ -12,6 +12,10 @@
      5 return address, as later calls overwrite the stack slot
      6, 7 signal mask
      8 overlay number, __ovno from the native csv.o
+     9 nonzero if words 6 and 7 hold a saved signal mask
+
+   setjmp saves the mask; __sigsetjmp saves it if its second argument is nonzero,
+   and longjmp restores it only if saved.
 
    sigprocmask with how 3, SIG_SETMASK, and a null set only reads the mask. Native
    code preserves r2, r3, r4, and r5. Unlike native longjmp, this does not restore
@@ -25,6 +29,12 @@ __asm__(
     ".even\n"
     ".globl _setjmp\n"
     "_setjmp:\n"
+    "  mov $1, r1\n"
+    "  br 3f\n"
+    ".globl ___sigsetjmp\n"
+    "___sigsetjmp:\n"
+    "  mov 4(sp), r1\n"
+    "3:\n"
     "  mov 2(sp), r0\n"
     "  mov sp, (r0)\n"
     "  mov r5, 2(r0)\n"
@@ -33,18 +43,23 @@ __asm__(
     "  mov r4, 010(r0)\n"
     "  mov (sp), 012(r0)\n"
     "  mov __ovno, 020(r0)\n"
+    "  mov r1, 022(r0)\n"
+    "  beq 4f\n"
     "  add $014, r0\n"
     "  mov r0, -(sp)\n"
     "  clr -(sp)\n"
     "  mov $3, -(sp)\n"
     "  jsr pc, _sigprocmask\n"
     "  add $6, sp\n"
+    "4:\n"
     "  clr r0\n"
     "  rts pc\n"
     ".globl _longjmp\n"
     "_longjmp:\n"
     "  mov 2(sp), r2\n"
     "  mov 4(sp), r3\n"
+    "  tst 022(r2)\n"
+    "  beq 5f\n"
     "  mov r2, r0\n"
     "  add $014, r0\n"
     "  clr -(sp)\n"
@@ -52,6 +67,7 @@ __asm__(
     "  mov $3, -(sp)\n"
     "  jsr pc, _sigprocmask\n"
     "  add $6, sp\n"
+    "5:\n"
     "  mov r3, r0\n"
     "  bne 1f\n"
     "  inc r0\n"

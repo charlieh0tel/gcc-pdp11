@@ -8,10 +8,12 @@ typedef jmp_buf sigjmp_buf;
 int setjmp(jmp_buf);
 [[noreturn]] void longjmp(jmp_buf, int);
 
-/* These save and restore the signal mask always. */
-#define _setjmp setjmp
+/* setjmp saves the signal mask, and _setjmp does not. longjmp restores it if
+   saved. */
+int __sigsetjmp(sigjmp_buf, int) __attribute__((returns_twice));
+#define sigsetjmp(env, save_mask) __sigsetjmp(env, save_mask)
+#define _setjmp(env) __sigsetjmp(env, 0)
 #define _longjmp longjmp
-#define sigsetjmp(env, save_mask) setjmp(env)
 #define siglongjmp longjmp
 
 #endif
