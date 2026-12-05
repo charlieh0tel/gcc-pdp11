@@ -35,7 +35,6 @@ static int store(char *entry, size_t length) {
   }
   size_t count = 0;
   while (environ[count] != NULL) count++;
-  /* Not realloc: native realloc frees the block when it fails. */
   char **const grown = malloc((count + 2) * sizeof *grown);
   if (grown == NULL) {
     errno = ENOMEM;

@@ -271,7 +271,8 @@ static void test_stdio(void) {
   check("unbuffered wrap", total == 40000 && others == 0);
   /* A line longer than SSIZE_MAX fails, and the buffer size does not wrap. */
   rewind(file);
-  size = (size_t)SSIZE_MAX + 1;
+  static volatile size_t largest = (size_t)SSIZE_MAX + 1;
+  size = largest;
   line = malloc(size);
   check("getline buffer", line != NULL);
   errno = 0;
@@ -398,10 +399,15 @@ static void test_string(void) {
   check("strerror", strlen(strerror(ENOENT)) > 0);
 }
 
-/* The bytes are set at run time so that GCC cannot fold the calls. */
 /* A block allocated after each step proves that the allocator survived it, as
-   native code's damage shows only in later calls. */
+   native code's damage shows only in later calls. GCC knows the allocation
+   functions, so sizes and results go through volatile objects, which it cannot
+   fold. */
+static void *volatile allocated;
+static volatile size_t zero_size = 0;
+
 static void test_allocator(void) {
+  static volatile size_t huge = SIZE_MAX;
   enum { BLOCKS = 40, BLOCK_SIZE = 64 };
   char *blocks[BLOCKS];
   char *block = NULL;
@@ -418,23 +424,52 @@ static void test_allocator(void) {
     check("block kept", blocks[i][0] == i && blocks[i][BLOCK_SIZE - 1] == i);
     free(blocks[i]);
   }
-  block = malloc(0);
+  block = malloc(zero_size);
   check("malloc zero", block != NULL);
   block = realloc(block, 8);
   check("realloc from zero", block != NULL);
-  block = realloc(block, 0);
+  block = realloc(block, zero_size);
   check("realloc to zero", block != NULL);
   free(block);
-  block = calloc(0, 8);
+  block = calloc(zero_size, 8);
   check("calloc zero", block != NULL);
   free(block);
   errno = 0;
-  check("calloc overflow", calloc(SIZE_MAX, 2) == NULL && errno == ENOMEM);
+  allocated = calloc(huge, 2);
+  check("calloc overflow", allocated == NULL && errno == ENOMEM);
   block = calloc(4, 2);
   check("calloc clears", block != NULL && block[0] == 0 && block[7] == 0);
   free(block);
   void (*const release)(void *) = free;
   release(malloc(4));
+
+  /* Sizes near SIZE_MAX fail, rather than wrap to a small block. */
+  errno = 0;
+  allocated = malloc(huge);
+  check("malloc huge", allocated == NULL && errno == ENOMEM);
+  allocated = malloc(huge - 3);
+  check("malloc huge minus", allocated == NULL);
+  /* A failed realloc keeps the block. */
+  block = malloc(16);
+  check("realloc block", block != NULL);
+  memset(block, 'k', 16);
+  char *const guard = malloc(16);
+  errno = 0;
+  char *const failed = realloc(block, huge - 5535);
+  check("realloc fails", failed == NULL && errno == ENOMEM);
+  if (failed == NULL) check("realloc kept", block[0] == 'k' && block[15] == 'k');
+  char *const after = malloc(16);
+  check("realloc not freed", after != NULL && after != block);
+  free(after);
+  free(guard);
+  char *const grown = failed == NULL ? realloc(block, 4000) : NULL;
+  check("realloc grows", grown != NULL && grown[0] == 'k' && grown[15] == 'k');
+  free(grown);
+  /* Native libc members allocate with the same allocator. */
+  free(strdup("native"));
+  block = malloc(8);
+  check("after native", block != NULL);
+  free(block);
 }
 
 static void test_posix_additions(void) {

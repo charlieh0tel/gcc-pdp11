@@ -66,9 +66,12 @@ driver links 0411, or 0410 with `-Wl,-n`, in the order
     nothing. They fail with `EINVAL` for a bad name.
     `getgroups` returns the count for a size of 0. `usleep` takes a `useconds_t` and
     returns 0; native `usleep` takes a `long` and returns nothing.
-    `malloc`, `calloc`, `realloc`, and `free`, wrapped with names from `stdlib.h`,
-    because native `free(NULL)` and `realloc(NULL, n)` corrupt the allocator, and
-    `malloc(0)` returns null. Native libc members still call the native functions.
+    `malloc`, `realloc`, and `free`, in place of native `malloc.o`: native
+    `free(NULL)` and `realloc(NULL, n)` corrupt its arena, `malloc(0)` returns null,
+    sizes near 65535 wrap to small blocks, and `realloc` frees the block before it
+    allocates. With all three in one member, a link gets either these or native
+    `malloc.o`, and native libc members use the same allocator as the program.
+    `calloc`, which checks the product.
     `setlocale`, for the C locale only, because native `setlocale` rejects `"POSIX"`.
     `closedir`, which returns 0.
   - Added: `asprintf`, `vasprintf`, `getline`, `getdelim`,
