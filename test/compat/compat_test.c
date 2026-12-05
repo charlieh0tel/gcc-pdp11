@@ -706,6 +706,68 @@ static void test_time(void) {
   check("nanosleep", nanosleep(&pause_time, NULL) == 0);
   check("gettimeofday 2", gettimeofday(&after, NULL) == 0);
   check("time moves", after.tv_sec >= before.tv_sec);
+
+  errno = 0;
+  check("clock_gettime bad clock",
+        clock_gettime(999, &spec) == -1 && errno == EINVAL);
+  pause_time.tv_nsec = -1;
+  errno = 0;
+  check("nanosleep negative", nanosleep(&pause_time, NULL) == -1 && errno == EINVAL);
+  pause_time.tv_nsec = 1000000000L;
+  errno = 0;
+  check("nanosleep too many nanoseconds",
+        nanosleep(&pause_time, NULL) == -1 && errno == EINVAL);
+  check("difftime range", difftime(LONG_MAX, LONG_MIN) == 4294967295.0);
+  parts = (struct tm){.tm_year = 200, .tm_mday = 1};
+  errno = 0;
+  check("mktime overflow", mktime(&parts) == -1 && errno == EOVERFLOW);
+}
+
+/* A native format time zone file: standard time at UTC-8, and from 100000
+   seconds after the epoch, daylight saving time at UTC-7. */
+static const unsigned char test_zone[] = {
+    [32] = 0, 0, 0, 1,  /* transitions */
+    0, 0, 0, 2,         /* types */
+    0, 0, 0, 8,         /* abbreviation characters */
+    0, 1, 0x86, 0xa0,   /* the transition */
+    1,                  /* its type */
+    0xff, 0xff, 0x8f, 0x80, 0, 0, /* standard time */
+    0xff, 0xff, 0x9d, 0x90, 1, 4, /* daylight saving time */
+    'S', 'T', 'D', 0, 'D', 'S', 'T', 0};
+
+/* mktime of 1970-01-01 at hour:minute:second with is_daylight. */
+static time_t local_time(int hour, int minute, int second, int is_daylight) {
+  struct tm parts = {.tm_year = 70, .tm_mday = 1, .tm_hour = hour,
+                     .tm_min = minute, .tm_sec = second, .tm_isdst = is_daylight};
+  return mktime(&parts);
+}
+
+static void test_daylight_saving(void) {
+  static const char zone_file[] = "cmptz";
+  const char *const saved_zone = getenv("TZ");
+  /* A path from TZDIR to the file. */
+  char zone[MAXPATHLEN + sizeof "/../../.."];
+  FILE *file = fopen(zone_file, "w");
+  check("zone file", file != NULL &&
+                         fwrite(test_zone, sizeof test_zone, 1, file) == 1 &&
+                         fclose(file) == 0);
+  strcpy(zone, "/../../..");
+  check("zone path",
+        getcwd(zone + strlen(zone), MAXPATHLEN - sizeof zone_file) != NULL);
+  strcat(zone, "/");
+  strcat(zone, zone_file);
+  check("set zone", setenv("TZ", zone, 1) == 0);
+  tzset();
+  /* The guess, 21:03:20 UTC, is before the transition, and the result after. */
+  check("mktime after transition", local_time(21, 3, 20, -1) == 101000L);
+  check("mktime standard asked", local_time(21, 3, 20, 0) == 104600L);
+  check("mktime daylight asked", local_time(12, 0, 0, 1) == 68400L);
+  /* Clocks go from 19:46:40 to 20:46:40: the standard offset applies. */
+  check("mktime in gap", local_time(20, 0, 0, -1) == 100800L);
+  check("restore zone", saved_zone != NULL ? setenv("TZ", saved_zone, 1) == 0
+                                           : unsetenv("TZ") == 0);
+  tzset();
+  unlink(zone_file);
 }
 
 static_assert(ECHO == 0x0001, "POSIX ECHO after sys/ioctl.h");
@@ -787,6 +849,7 @@ int main(void) {
   test_signals();
   test_process();
   test_time();
+  test_daylight_saving();
   test_terminal();
   test_wrappers();
   return failures != 0;

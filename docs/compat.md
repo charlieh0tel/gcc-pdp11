@@ -35,7 +35,7 @@ driver links 0411, or 0410 with `-Wl,-n`, in the order
   - `sys/stddef.h`: defines the guard of GCC's `stddef.h`, so `size_t` went missing after
     `sys/param.h`.
   - `sys/stat.h`: no `S_ISLNK`, `S_ISFIFO`, or `S_ISSOCK`. `sys/resource.h`: no `rlim_t`.
-    `sys/times.h`: does not include `time_t`. `sys/types.h`: no `useconds_t`. `errno.h`: no `EILSEQ`, which maps to `EINVAL`.
+    `sys/times.h`: does not include `time_t`. `sys/types.h`: no `useconds_t`. `errno.h`: no `EILSEQ` or `EOVERFLOW`, which map to `EINVAL` and `ERANGE`.
   - No prototypes: `wait3`, `getrlimit`, `times`, `htonl`, `htons`, `ntohl`, `ntohs`,
     `pselect`, `tzset`, `ioctl`. The `pselect` mask has the native `sigset_t` type,
     `unsigned long`, because native `sys/types.h` includes `sys/select.h` before
@@ -90,7 +90,11 @@ driver links 0411, or 0410 with `-Wl,-n`, in the order
     `inet_makeaddr`.
   - `termios.h` over `TIOCGETP`, `TIOCSETP`, `TIOCSETN`, `TIOCGETC`, and `TIOCSETC`.
 - Limits: `VMIN` and `VTIME` are stored, and `read` ignores them. `copysign` sees no
-  negative zero, which the format lacks. Not provided: other wide character
+  negative zero, which the format lacks. `CLOCK_MONOTONIC` reads the time of day, as
+  the system has no monotonic clock. `mktime` gives a time in a gap the clock skips
+  the offset before the gap, and a time that occurs twice the earlier instant; for a
+  `tm_isdst` that differs from the offset in effect, it looks for the other offset a
+  day, 91 days, and 183 days away. Not provided: other wide character
   functions, `getopt_long`, `realpath`, and `float` math such as `sqrtf`.
 - `bsearch` is built with `-mcsv` (`COMPAT_CSV_MEMBERS` in `stages/compat.sh`): it returns to
   its caller after calling a function pointer, so in an overlay program it must restore

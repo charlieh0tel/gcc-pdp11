@@ -3,5 +3,5 @@
 #include <time.h>
 
 double difftime(time_t later, time_t earlier) {
-  return (double)(later - earlier);
+  return (double)later - (double)earlier;
 }
