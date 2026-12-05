@@ -408,6 +408,7 @@ static void test_posix_additions(void) {
   const int group_count = getgroups(0, NULL);
   check("getgroups count", group_count >= 0);
   check("getgroups list", getgroups(NGROUPS, groups) == group_count);
+  check("usleep", usleep(1000) == 0);
   check("sigblock", sigblock(0L) >= 0);
   check("sigsetmask", sigsetmask(sigblock(0L)) >= 0);
   check("getrlimit", getrlimit(RLIMIT_CORE, &limit) == 0);

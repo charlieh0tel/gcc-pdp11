@@ -9,6 +9,9 @@
 #include_next <sys/types.h>
 #undef size_t
 
+/* Native has no useconds_t. It holds up to 1000000. */
+typedef unsigned long useconds_t;
+
 /* Native headers that include this one use restrict, a keyword only from C99. */
 #if !defined(__STDC_VERSION__) || __STDC_VERSION__ < 199901L
 #define restrict __restrict

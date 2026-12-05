@@ -29,7 +29,7 @@ driver links 0411, or 0410 with `-Wl,-n`, in the order
   - `sys/stddef.h`: defines the guard of GCC's `stddef.h`, so `size_t` went missing after
     `sys/param.h`.
   - `sys/stat.h`: no `S_ISLNK`, `S_ISFIFO`, or `S_ISSOCK`. `sys/resource.h`: no `rlim_t`.
-    `sys/times.h`: does not include `time_t`. `errno.h`: no `EILSEQ`, which maps to `EINVAL`.
+    `sys/times.h`: does not include `time_t`. `sys/types.h`: no `useconds_t`. `errno.h`: no `EILSEQ`, which maps to `EINVAL`.
   - No prototypes: `wait3`, `getrlimit`, `times`, `htonl`, `htons`, `ntohl`, `ntohs`,
     `pselect`, `tzset`, `ioctl`. The `pselect` mask has the native `sigset_t` type,
     `unsigned long`, because native `sys/types.h` includes `sys/select.h` before
@@ -50,7 +50,8 @@ driver links 0411, or 0410 with `-Wl,-n`, in the order
     frames, and GCC code faults or gets wrong values. `longjmp` also maps the overlay
     that called `setjmp`, from `__ovno` saved in word 8 of the `jmp_buf`. `getpgrp`
     takes no argument. `unsetenv` returns 0, or -1 with `EINVAL` for a bad name.
-    `getgroups` returns the count for a size of 0.
+    `getgroups` returns the count for a size of 0. `usleep` takes a `useconds_t` and
+    returns 0; native `usleep` takes a `long` and returns nothing.
     `malloc`, `calloc`, `realloc`, and `free`, wrapped with names from `stdlib.h`,
     because native `free(NULL)` and `realloc(NULL, n)` corrupt the allocator, and
     `malloc(0)` returns null. Native libc members still call the native functions.

@@ -18,6 +18,13 @@ char *getcwd(char *buffer, size_t size) {
   return strcpy(buffer, path);
 }
 
+extern void native_usleep(long) __asm__("_usleep");
+
+int usleep(useconds_t microseconds) {
+  native_usleep(microseconds);
+  return 0;
+}
+
 extern pid_t native_getpgrp(pid_t) __asm__("_getpgrp");
 
 pid_t getpgrp(void) { return native_getpgrp(0); }

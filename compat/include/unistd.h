@@ -87,7 +87,9 @@ int truncate(const char *, off_t);
 char *ttyname(int);
 unsigned int ualarm(unsigned int, unsigned int);
 int unlink(const char *);
-void usleep(unsigned int);
+/* Native usleep takes a long and returns nothing. */
+#define usleep __compat_usleep
+int usleep(useconds_t);
 pid_t vfork(void);
 ssize_t write(int, const void *, size_t);
 
