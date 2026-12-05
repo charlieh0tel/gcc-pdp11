@@ -54,6 +54,10 @@ driver links 0411, or 0410 with `-Wl,-n`, in the order
   - Replaced: the `printf` family, which returns a count and handles `%lld`, `%zu`,
     `%td`, and `%jd`. The `scanf` family, because native `__svfscanf` stores `%hhd`
     as an `int` and `%lld` as a `long`, with `vsscanf`, which native libc lacks.
+    `err`, `errx`, `warn`, `warnx`, and their `v` forms, in place of native `err.o`,
+    which formats through native `__svfprintf`: no floating point and no `%lld`. The
+    compat `err.h` declares the `v` forms with `va_list`, which the native one gives as
+    `char *`, and adds format and `noreturn` attributes.
     `exit`, with `atexit`. `strcmp`, `strncmp`, `memcmp`, `memchr`, and
     `memccpy`, because native code compares signed bytes. GCC folds constant calls as
     unsigned. `memset` and `memcpy`, because native code stops at a count of 32768;

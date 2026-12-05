@@ -1,12 +1,16 @@
-/* Checks the compat stdio and scanf functions, apart from compat_test.c so that
-   each program fits 64K at -O0. */
+/* Checks the compat stdio, scanf, and err functions, apart from compat_test.c so
+   that each program fits 64K at -O0. */
 
+#include <err.h>
 #include <errno.h>
+#include <fcntl.h>
 #include <limits.h>
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <sys/wait.h>
 #include <unistd.h>
 
 #include "check.h"
@@ -157,10 +161,59 @@ static void test_fscanf(void) {
   remove(name);
 }
 
+/* Whether text ends with suffix. */
+static bool ends_with(const char *text, const char *suffix) {
+  const size_t length = strlen(text);
+  const size_t suffix_length = strlen(suffix);
+  return length >= suffix_length &&
+         strcmp(text + length - suffix_length, suffix) == 0;
+}
+
+static void test_err(void) {
+  static const char name[] = "cmperr.tmp";
+  char line[80];
+  int status = 0;
+  const int saved = dup(STDERR_FILENO);
+  const int output = open(name, O_WRONLY | O_CREAT | O_TRUNC, 0600);
+  if (saved < 0 || output < 0) {
+    fail("err output", strerror(errno));
+    return;
+  }
+  dup2(output, STDERR_FILENO);
+  errno = ENOENT;
+  warn("w%d", 1);
+  warnx("x=%.1f n=%lld", 1.5, 123456789012LL);
+  fflush(stdout);
+  const pid_t child = fork();
+  if (child == 0) {
+    /* Output from the exit handler goes to the file too, after the message. */
+    dup2(output, STDOUT_FILENO);
+    errx(3, "e%s", "x");
+  }
+  dup2(saved, STDERR_FILENO);
+  close(saved);
+  close(output);
+  check("errx fork", child > 0 && wait(&status) == child);
+  check("errx status", WIFEXITED(status) && WEXITSTATUS(status) == 3);
+  FILE *file = fopen(name, "r");
+  if (file == NULL) {
+    fail("err read", strerror(errno));
+    return;
+  }
+  check("warn", fgets(line, sizeof line, file) != NULL &&
+                    ends_with(line, ": w1: No such file or directory\n"));
+  check("warnx", fgets(line, sizeof line, file) != NULL &&
+                     ends_with(line, ": x=1.5 n=123456789012\n"));
+  check("errx", fgets(line, sizeof line, file) != NULL && ends_with(line, ": ex\n"));
+  fclose(file);
+  remove(name);
+}
+
 int main(void) {
   check("atexit", atexit(print_result) == 0);
   test_stdio();
   test_scanf();
   test_fscanf();
+  test_err();
   return failures != 0;
 }

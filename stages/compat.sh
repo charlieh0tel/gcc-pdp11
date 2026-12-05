@@ -9,8 +9,8 @@
 # and then, later in the same walk, nofltfmt for __fmt_float, before a second walk
 # could reach fltfmt. Each engine comes after its callers, so that it is pulled in
 # the same walk.
-readonly COMPAT_MEMBERS=(math strtod difftime fltfmt vfprintf vsnprintf vfmt
-  scanf vscan nofltfmt alloc asprintf assert bsearch calloc dirent exit
+readonly COMPAT_MEMBERS=(math strtod difftime fltfmt err vfprintf vsnprintf
+  vfmt scanf vscan nofltfmt alloc asprintf assert bsearch calloc dirent exit
   getline libgen locale memccpy memchr memcmp memcpy memset environ setjmp
   stdio stdlib strcmp string strncmp strsignal strtoll termios time unistd
   wchar wctype wrap)
