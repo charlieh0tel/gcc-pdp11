@@ -324,7 +324,19 @@ static void test_stdlib(void) {
   static char assignment[] = "COMPAT_VALUE=7";
   check("putenv", putenv(assignment) == 0);
   check("getenv", strcmp(getenv("COMPAT_VALUE"), "7") == 0);
+  assignment[sizeof assignment - 2] = '8';
+  check("putenv keeps", strcmp(getenv("COMPAT_VALUE"), "8") == 0);
+  check("setenv keep", setenv("COMPAT_VALUE", "9", 0) == 0);
+  check("setenv kept", strcmp(getenv("COMPAT_VALUE"), "8") == 0);
+  check("setenv", setenv("COMPAT_VALUE", "9", 1) == 0);
+  check("setenv value", strcmp(getenv("COMPAT_VALUE"), "9") == 0);
+  check("putenv unchanged", strcmp(assignment, "COMPAT_VALUE=8") == 0);
+  check("setenv new", setenv("COMPAT_OTHER", "x", 0) == 0);
+  check("setenv new value", strcmp(getenv("COMPAT_OTHER"), "x") == 0);
+  errno = 0;
+  check("setenv name", setenv("A=B", "x", 1) == -1 && errno == EINVAL);
   check("unsetenv", unsetenv("COMPAT_VALUE") == 0 && getenv("COMPAT_VALUE") == NULL);
+  check("unsetenv other", unsetenv("COMPAT_OTHER") == 0 && getenv("COMPAT_OTHER") == NULL);
   errno = 0;
   check("unsetenv name", unsetenv("A=B") == -1 && errno == EINVAL);
 }

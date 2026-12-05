@@ -59,7 +59,9 @@ driver links 0411, or 0410 with `-Wl,-n`, in the order
     `setjmp` and `longjmp`, because native `longjmp` restores `r2` to `r4` by walking `csv`
     frames, and GCC code faults or gets wrong values. `longjmp` also maps the overlay
     that called `setjmp`, from `__ovno` saved in word 8 of the `jmp_buf`. `getpgrp`
-    takes no argument. `unsetenv` returns 0, or -1 with `EINVAL` for a bad name.
+    takes no argument. `setenv` and `unsetenv`, with `putenv`, which native libc
+    lacks: `putenv` keeps the caller's string, and native `unsetenv` returns
+    nothing. They fail with `EINVAL` for a bad name.
     `getgroups` returns the count for a size of 0. `usleep` takes a `useconds_t` and
     returns 0; native `usleep` takes a `long` and returns nothing.
     `malloc`, `calloc`, `realloc`, and `free`, wrapped with names from `stdlib.h`,
@@ -69,7 +71,7 @@ driver links 0411, or 0410 with `-Wl,-n`, in the order
     `closedir`, which returns 0.
   - Added: `asprintf`, `vasprintf`, `getline`, `getdelim`,
     `strtod`, `strtoll`, `strtoull`, `atoll`, `div`, `ldiv`, `lldiv`, `labs`, `llabs`,
-    `bsearch`, `reallocarray`, `putenv`, `fgetpos`, `fsetpos`, `remove`, `raise`,
+    `bsearch`, `reallocarray`, `fgetpos`, `fsetpos`, `remove`, `raise`,
     `getcwd`, `sysconf`, `basename`, `dirname`, `stpcpy`, `strlcpy`, `strlcat`, `strnlen`, `strndup`,
     `strtok_r`, `strcoll`, `strxfrm`, `fmod`, `trunc`, `round`, `copysign`, `clock`,
     `difftime`, `mktime`, `clock_gettime`, and `nanosleep`.
