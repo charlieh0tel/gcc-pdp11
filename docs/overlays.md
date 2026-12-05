@@ -20,6 +20,10 @@ one 64K space.
   base functions, which may be called from one overlay and call another. Library
   members that never call a function pointer (libgcc, native libc, most of compat)
   need not be.
+- A stdio callback, in the `_fops` of a `FILE` the program builds, must be in the
+  base. Compat stdio members are built without `-mcsv`, so after a callback in an
+  overlay, `fprintf` and the like return to their caller with the callback's overlay
+  still mapped. Native libc has no `funopen`.
 - A function pointer must hold the stub, not the function's address in its overlay,
   which is valid only while that overlay is mapped. GNU `as` relocates a function
   address taken in the function's own object, global or static, against the text
