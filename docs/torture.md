@@ -43,10 +43,9 @@
 | `-O2` | 1561           | 7                  | 13                | 0               | 3129/20/13                  |
 | `-Os` | 1562           | 7                  | 13                | 0               | 3131/20/13                  |
 
-- With all 19 patches, patch level 500, and `-Os`: 1559 pass, 10 fail at run time,
-  13 fail to compile, 0 internal errors, `.sum` 3128/23/13. The extra run failures,
-  `fprintf-2`, `printf-2`, and `user-printf`, call `tmpnam`, which makes names in
-  `/var/tmp`, and the image has no `/var/tmp`. With it made, they pass.
+- With all 19 patches, patch level 500, and `-Os`: 1562 pass, 7 fail at run time,
+  13 fail to compile, 0 internal errors, `.sum` 3131/20/13, the same tests as at
+  patch level 457.
 - Failures with compat at patch level 457 are all target limits:
   - At run time, all levels: `pr35456`, `pr39228`, `pr44683` (signed zero or
     infinity), `20010904-1`, `20010904-2` (alignment above 2), `20020619-1` (`long`

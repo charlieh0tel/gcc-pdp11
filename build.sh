@@ -61,17 +61,17 @@ readonly GCC_SHA256="e6738e29597f733270731aa90600f37ffdc045079dfc27ec7e8192cc810
 readonly APOUT_COMMIT="e469976542b1e28c90a504c69bdf0bc0704764ef"
 readonly APOUT_SHA256="489bc06dbb31163b5123033bebc0c071047194fddcbb37303d8e721a8961b6e3"
 readonly CRT0_500_SHA256="adc38ddc43a2b923aa7bc95debb5d499f94b5353a2ef358df567baa4437276aa"
-readonly LIBC_500_SHA256="506da08165f46253d5bb2bff81c81556d1ac6cfa46ba4b40d0ef665aa1911bae"
+readonly LIBC_500_SHA256="c27e9ba143376f264e0c2dd50d96ad0f195f7e3b3bd9d2ff07e160744381e9ca"
 readonly LIBM_500_SHA256="f48d224c6a1a9fab5e9c0dc83a42eb58b9ac6590e81821369c298245afe1cb31"
 readonly LD_500_SHA256="b2eacbd81563fd63034f3e42a509e602bd8cf64f53c7e083a340d6e787d5196f"
 # Patch level 500 sysroot: pdp11_stuff release.
-readonly SYSROOT_500_RELEASE="bsd-pl500-r1"
-readonly SYSROOT_500_TAR="2.11BSD_patch500-r1-sysroot.tar.xz"
-readonly SYSROOT_500_SHA256="2cbe11de94f13608ce0fda14c9225244c6ea93ba86bb9a0774ff723e9e94e2dd"
+readonly SYSROOT_500_RELEASE="bsd-pl500-r2"
+readonly SYSROOT_500_TAR="2.11BSD_patch500-r2-sysroot.tar.xz"
+readonly SYSROOT_500_SHA256="301cd0c3ef894c5f79a13aa0652f0f73168ba7e1827379dd3c891c7743828f06"
 readonly RELEASE_500_URL="https://github.com/charlieh0tel/pdp11_stuff/releases/download/${SYSROOT_500_RELEASE}"
 # Patch level 500 RA92 image and its SIMH config, from the same release.
-readonly IMAGE_500_XZ="2.11BSD_patch500-r1-default.ra92.xz"
-readonly IMAGE_500_SHA256="1a964932dc5ed40140aa0610ba47400079b7e81a3413db85f86275be8fd4c970"
+readonly IMAGE_500_XZ="2.11BSD_patch500-r2-default.ra92.xz"
+readonly IMAGE_500_SHA256="91dce0b10a26b09d407d3deda8e970653f6b0d4c05eae076e97be1d2a5e1ff00"
 readonly TEST_INI="test.ini"
 readonly TEST_INI_SHA256="7dce420c7b75ab2781cf0e0d8a9137cad2942daa793ac707e9b5ed8360b6dd70"
 # Builds the Open SIMH pdp11 that built and tested the image, at the commit in

@@ -23,7 +23,7 @@ with patch level 500.
 |----------------------------------------|--------------------------|-------------------------------------------------|
 | `gcc.c-torture/execute`, 1692 files, `-O0` `-O1` `-O2` `-Os` | SIMH | `-Os`: 1549 pass, 6 fail at run time, 22 fail to compile, 0 ICEs |
 | Same, at patch level 457               | Both machines, SIMH      | `-Os`: 1537 pass, 15 fail at run time, 25 fail to compile; machines and SIMH agree per test |
-| Same, with `libcompat.a`               | SIMH                     | `-Os`: 1559 pass, 10 fail, 13 fail to compile; 3 need `/var/tmp`, the rest are target limits |
+| Same, with `libcompat.a`               | SIMH                     | `-Os`: 1562 pass, 7 fail, 13 fail to compile; all target limits |
 | Same, with `-mcsv`                     | SIMH                     | Identical to without                            |
 | ABI: GCC and native `cc` objects, 4 pairings, 4 levels, 0410 and 0411 | Both machines, SIMH | Pass, except struct return between GCC and native |
 | `libcompat.a` test, 4 levels, 0410 and 0411 | SIMH, both machines | Pass                                            |

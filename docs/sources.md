@@ -14,16 +14,16 @@
 | oksh     | 7.9                                        | `ibara/oksh` GitHub release                           |
 | smoosh   | `mgree/smoosh` commit `cc67dbe`            | GitHub source archive, `tests` directory only         |
 
-- Patch level 500 sysroot: `2.11BSD_patch500-r1-sysroot.tar.xz` from
-  `charlieh0tel/pdp11_stuff` release `bsd-pl500-r1`, the 35th Anniversary Edition.
-  SHA-256 `2cbe11de94f13608ce0fda14c9225244c6ea93ba86bb9a0774ff723e9e94e2dd`.
+- Patch level 500 sysroot: `2.11BSD_patch500-r2-sysroot.tar.xz` from
+  `charlieh0tel/pdp11_stuff` release `bsd-pl500-r2`, the 35th Anniversary Edition.
+  SHA-256 `301cd0c3ef894c5f79a13aa0652f0f73168ba7e1827379dd3c891c7743828f06`.
   Holds `bin/ld`, `lib/crt0.o`, `lib/libc.a`, `usr/lib/libm.a`, and 256 headers
   with symlinks followed. Stage `sysroot` also checks the SHA-256 of the four
   binaries. `crt0.o` matches patch level 457 on `pdp1183`; `ld`, `libc.a`,
   `libm.a`, and many headers differ.
-- Patch level 500 SIMH image: `2.11BSD_patch500-r1-default.ra92.xz` and `test.ini`
+- Patch level 500 SIMH image: `2.11BSD_patch500-r2-default.ra92.xz` and `test.ini`
   from the same release, SHA-256
-  `1a964932dc5ed40140aa0610ba47400079b7e81a3413db85f86275be8fd4c970` and
+  `91dce0b10a26b09d407d3deda8e970653f6b0d4c05eae076e97be1d2a5e1ff00` and
   `7dce420c7b75ab2781cf0e0d8a9137cad2942daa793ac707e9b5ed8360b6dd70`. A 4 GB
   RA disk, 8388608 sectors. DEFAULT kernel, root with no password, accounts from
   the distribution only, time zone GMT. Stage `image` unpacks it to
