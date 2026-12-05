@@ -3,10 +3,12 @@
 # build.sh.
 
 # Members of libcompat.a, in archive order. Those with floating point reference
-# fltused, so they come before fltfmt, which defines it. GNU ld pulls members in
-# one pass through the archive, so a program with no fltused reference pulls vfmt
-# and then satisfies __fmt_float from nofltfmt, not fltfmt. The printf entry points
-# come before vfmt so that it is pulled in the same pass.
+# fltused, so they come before fltfmt, which defines it. GNU ld walks the archive
+# in order, pulling each member that defines a symbol still undefined, and walks
+# again until nothing is pulled. So a program with no fltused reference pulls vfmt
+# and then, later in the same walk, nofltfmt for __fmt_float, before a second walk
+# could reach fltfmt. Each engine comes after its callers, so that it is pulled in
+# the same walk.
 readonly COMPAT_MEMBERS=(math strtod difftime fltfmt vfprintf vsnprintf vfmt
   scanf vscan nofltfmt alloc asprintf assert bsearch calloc dirent exit
   getline libgen locale memccpy memchr memcmp memcpy memset environ setjmp
