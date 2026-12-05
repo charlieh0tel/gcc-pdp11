@@ -14,7 +14,13 @@ driver links 0411, or 0410 with `-Wl,-n`, in the order
 - Search order: `compat/include`, GCC's headers, then the patch level 500 headers.
   GCC's `stddef.h`, `stdarg.h`, `stdbool.h`, and `float.h` are used as they are.
 - Native header problems the shims handle:
-  - `sys/types.h`: `size_t` is `unsigned int`, and GCC's is `short unsigned int`.
+  - `sys/types.h`: `size_t` is `unsigned int`, and GCC's is `short unsigned int`. It
+    includes `sys/select.h`, which includes `strings.h`, so the compat `sys/types.h`
+    includes `strings.h` before it renames `size_t`.
+  - `netdb.h`, `pwd.h`, `ndbm.h`, and `sys/dir.h` declare functions without
+    parameters, which C23 reads as taking none. The compat headers declare them
+    again, except `gethostent`, which libc lacks. Native `closedir` returns
+    nothing.
   - `machine/limits.h`, from `limits.h` and `sys/param.h`: `USHRT_MAX` and
     `SHRT_MIN` are decimal, so they have type `long`. The compat `machine/limits.h`
     restores GCC's values after it.
@@ -60,6 +66,7 @@ driver links 0411, or 0410 with `-Wl,-n`, in the order
     because native `free(NULL)` and `realloc(NULL, n)` corrupt the allocator, and
     `malloc(0)` returns null. Native libc members still call the native functions.
     `setlocale` and `localeconv`, for the C locale only.
+    `closedir`, which returns 0.
   - Added: `asprintf`, `vasprintf`, `getline`, `getdelim`,
     `strtod`, `strtoll`, `strtoull`, `atoll`, `div`, `ldiv`, `lldiv`, `labs`, `llabs`,
     `bsearch`, `reallocarray`, `putenv`, `fgetpos`, `fsetpos`, `remove`, `raise`,

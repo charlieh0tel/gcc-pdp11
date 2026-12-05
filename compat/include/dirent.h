@@ -1,4 +1,5 @@
-/* Native <sys/dir.h> under the POSIX names. Native closedir returns nothing. */
+/* Native <sys/dir.h> under the POSIX names. Native closedir returns nothing;
+   lib/dirent.c adapts it. */
 #ifndef _COMPAT_DIRENT_H_
 #define _COMPAT_DIRENT_H_
 
@@ -18,9 +19,9 @@
 
 #define dirent direct
 
-void __compat_closedir(DIR *) __asm__("_closedir");
-#define closedir(dir) (__compat_closedir(dir), 0)
+#define closedir __compat_closedir
 
+int closedir(DIR *);
 DIR *opendir(const char *);
 struct direct *readdir(DIR *);
 long telldir(DIR *);

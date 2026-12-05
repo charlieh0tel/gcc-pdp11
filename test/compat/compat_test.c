@@ -61,6 +61,19 @@ static_assert(LNOFLSH == (int)0x8000, "native LNOFLSH after termios.h");
 
 static int failures;
 
+/* Functions the compat headers rename to declare again, with their types. */
+static void (*const zero_bytes)(void *, size_t) = bzero;
+static int (*const close_directory)(DIR *) = closedir;
+static struct netent *(*const network_by_address)(long, int) = getnetbyaddr;
+static struct netent *(*const network_by_name)(const char *) = getnetbyname;
+static struct netent *(*const network_entry)(void) = getnetent;
+static struct protoent *(*const protocol_by_number)(int) = getprotobynumber;
+static struct protoent *(*const protocol_entry)(void) = getprotoent;
+static struct servent *(*const service_entry)(void) = getservent;
+static int (*const set_password_open)(int) = setpassent;
+static void (*const set_password_file)(const char *) = setpwfile;
+static long (*const database_order)(DBM *, datum) = dbm_forder;
+
 static void fail(const char *name, const char *detail) {
   printf("FAIL %s: %s\n", name, detail);
   failures++;
@@ -475,6 +488,14 @@ static void test_libgen(void) {
   check("dirname null", strcmp(dirname(NULL), ".") == 0);
 }
 
+static void test_declarations(void) {
+  check("declarations",
+        zero_bytes && close_directory && network_by_address &&
+            network_by_name && network_entry && protocol_by_number &&
+            protocol_entry && service_entry && set_password_open &&
+            set_password_file && database_order);
+}
+
 static void test_high_bytes(void) {
   static volatile char high = '\251';
   char with_high[] = "x?y";
@@ -735,6 +756,7 @@ int main(void) {
   test_stdlib();
   test_search();
   test_string();
+  test_declarations();
   test_high_bytes();
   test_large_counts();
   test_posix_additions();

@@ -23,6 +23,8 @@ void endpwent(void);
 struct passwd *getpwent(void);
 struct passwd *getpwnam(const char *);
 struct passwd *getpwuid(uid_t);
+int setpassent(int);
 int setpwent(void);
+void setpwfile(const char *);
 
 #endif

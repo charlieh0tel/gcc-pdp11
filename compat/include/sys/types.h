@@ -5,6 +5,10 @@
 
 #include <stddef.h>
 
+/* Native sys/types.h includes sys/select.h, which includes strings.h. Include it
+   first, so that it does not see size_t renamed. */
+#include <strings.h>
+
 #define size_t __native_size_t
 #include_next <sys/types.h>
 #undef size_t

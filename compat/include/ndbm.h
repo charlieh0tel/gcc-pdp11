@@ -32,6 +32,7 @@ void dbm_close(DBM *);
 datum dbm_fetch(DBM *, datum);
 datum dbm_firstkey(DBM *);
 datum dbm_nextkey(DBM *);
+long dbm_forder(DBM *, datum);
 int dbm_delete(DBM *, datum);
 int dbm_store(DBM *, datum, datum, int);
 
