@@ -1,3 +1,4 @@
+#include <errno.h>
 #include <stdlib.h>
 
 long labs(long value) { return value < 0 ? -value : value; }
@@ -19,6 +20,9 @@ lldiv_t lldiv(long long numerator, long long denominator) {
 }
 
 void *reallocarray(void *pointer, size_t count, size_t size) {
-  if (size != 0 && count > (size_t)-1 / size) return NULL;
+  if (size != 0 && count > (size_t)-1 / size) {
+    errno = ENOMEM;
+    return NULL;
+  }
   return realloc(pointer, count * size);
 }

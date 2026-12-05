@@ -1,6 +1,7 @@
 /* Functions native libc has only as macros, and small ISO additions. */
 
 #include <stdio.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 int (feof)(FILE *file) { return feof(file); }
@@ -16,4 +17,10 @@ int fsetpos(FILE *file, const fpos_t *position) {
   return fseek(file, *position, SEEK_SET);
 }
 
-int remove(const char *path) { return unlink(path); }
+/* Not unlink for a directory, which the superuser's unlink would remove with its
+   entries still allocated. */
+int remove(const char *path) {
+  struct stat status;
+  if (stat(path, &status) == 0 && S_ISDIR(status.st_mode)) return rmdir(path);
+  return unlink(path);
+}

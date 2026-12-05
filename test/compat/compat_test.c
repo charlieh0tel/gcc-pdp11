@@ -240,6 +240,8 @@ static void test_stdio(void) {
   fclose(file);
   check("remove", remove(name) == 0);
   check("removed", access(name, F_OK) < 0);
+  check("mkdir", mkdir(name, 0700) == 0);
+  check("remove directory", remove(name) == 0 && access(name, F_OK) < 0);
   free(line);
 
   /* Unbuffered output goes through a temporary buffer when it fits, and is
@@ -328,7 +330,8 @@ static void test_stdlib(void) {
   check("realloc null", block != NULL);
   free(block);
   free(NULL);
-  check("reallocarray over", reallocarray(NULL, 32768U, 4) == NULL);
+  errno = 0;
+  check("reallocarray over", reallocarray(NULL, 32768U, 4) == NULL && errno == ENOMEM);
   check("setlocale", strcmp(setlocale(LC_ALL, ""), "C") == 0);
   check("setlocale POSIX", strcmp(setlocale(LC_NUMERIC, "POSIX"), "C") == 0);
   check("setlocale category", setlocale(99, "C") == NULL);
@@ -425,7 +428,8 @@ static void test_allocator(void) {
   block = calloc(0, 8);
   check("calloc zero", block != NULL);
   free(block);
-  check("calloc overflow", calloc(SIZE_MAX, 2) == NULL);
+  errno = 0;
+  check("calloc overflow", calloc(SIZE_MAX, 2) == NULL && errno == ENOMEM);
   block = calloc(4, 2);
   check("calloc clears", block != NULL && block[0] == 0 && block[7] == 0);
   free(block);
@@ -683,9 +687,13 @@ static void test_process(void) {
   check("WIFEXITED", WIFEXITED(status));
   check("WEXITSTATUS", WEXITSTATUS(status) == 3);
   check("getcwd", getcwd(path, sizeof path) == path && path[0] == '/');
-  check("getcwd short", getcwd(path, 1) == NULL);
+  errno = 0;
+  check("getcwd short", getcwd(path, 1) == NULL && errno == ERANGE);
+  errno = 0;
+  check("getcwd zero", getcwd(path, 0) == NULL && errno == EINVAL);
   check("stat", stat(".", &info) == 0 && S_ISDIR(info.st_mode));
-  check("sysconf", sysconf(_SC_OPEN_MAX) == 30 && sysconf(999) == -1);
+  errno = 0;
+  check("sysconf", sysconf(_SC_OPEN_MAX) == 30 && sysconf(999) == -1 && errno == EINVAL);
   check("lseek", lseek(0, 0L, SEEK_CUR) >= -1L);
 
   DIR *directory = opendir(".");

@@ -1,5 +1,6 @@
 #include <sys/ioctl.h>
 #include <sys/param.h>
+#include <errno.h>
 #include <limits.h>
 #include <signal.h>
 #include <stdlib.h>
@@ -14,7 +15,14 @@ char *getcwd(char *buffer, size_t size) {
   char path[PATH_MAX];
   if (getwd(path) == NULL) return NULL;
   if (buffer == NULL) return strdup(path);
-  if (strlen(path) >= size) return NULL;
+  if (size == 0) {
+    errno = EINVAL;
+    return NULL;
+  }
+  if (strlen(path) >= size) {
+    errno = ERANGE;
+    return NULL;
+  }
   return strcpy(buffer, path);
 }
 
@@ -60,6 +68,7 @@ long sysconf(int name) {
     case _SC_PAGESIZE:
       return getpagesize();
     default:
+      errno = EINVAL;
       return -1;
   }
 }
