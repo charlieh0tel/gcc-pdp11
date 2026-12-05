@@ -237,6 +237,15 @@ static void test_stdio(void) {
     if (c != ' ') others++;
   }
   check("unbuffered wrap", total == 40000 && others == 0);
+  /* A line longer than SSIZE_MAX fails, and the buffer size does not wrap. */
+  rewind(file);
+  size = (size_t)SSIZE_MAX + 1;
+  line = malloc(size);
+  check("getline buffer", line != NULL);
+  errno = 0;
+  check("getline too long", getline(&line, &size, file) == -1 && errno == ENOMEM);
+  check("getline size", size == (size_t)SSIZE_MAX + 1);
+  free(line);
   fclose(file);
   remove(name);
 }
