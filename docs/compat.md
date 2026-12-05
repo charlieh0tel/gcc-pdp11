@@ -52,7 +52,9 @@ driver links 0411, or 0410 with `-Wl,-n`, in the order
     defining it again, which C before C23 rejects.
 - Added or replaced in `libcompat.a`:
   - Replaced: the `printf` family, which returns a count and handles `%lld`, `%zu`,
-    `%td`, and `%jd`. `exit`, with `atexit`. `strcmp`, `strncmp`, `memcmp`, `memchr`, and
+    `%td`, and `%jd`. The `scanf` family, because native `__svfscanf` stores `%hhd`
+    as an `int` and `%lld` as a `long`, with `vsscanf`, which native libc lacks.
+    `exit`, with `atexit`. `strcmp`, `strncmp`, `memcmp`, `memchr`, and
     `memccpy`, because native code compares signed bytes. GCC folds constant calls as
     unsigned. `memset` and `memcpy`, because native code stops at a count of 32768;
     they call native `bzero` and `bcopy`.
@@ -93,13 +95,15 @@ driver links 0411, or 0410 with `-Wl,-n`, in the order
 - `bsearch` is built with `-mcsv` (`COMPAT_CSV_MEMBERS` in `stages/compat.sh`): it returns to
   its caller after calling a function pointer, so in an overlay program it must restore
   the caller's overlay.
-- Floating point output: a program referencing `fltused` pulls `fltfmt.o`. Others
-  pull `nofltfmt.o`, which prints `?`. `COMPAT_MEMBERS` in `stages/compat.sh` sets the
-  required archive order. `vfmt.c` must not use floating point.
+- Floating point output and input: a program referencing `fltused` pulls `fltfmt.o`.
+  Others pull `nofltfmt.o`, which prints `?` and stores nothing for `%f` input.
+  `COMPAT_MEMBERS` in `stages/compat.sh` sets the required archive order: each of
+  `vfmt` and `vscan` after its callers and before `nofltfmt`. `vfmt.c` and `vscan.c`
+  must not use floating point.
 - Native `printf` returns a count and has `snprintf`, but no `long long` or C99
   length modifiers: `%lld` prints the wrong value.
-- Text of a 0410 program with one `printf("%d\n", argc)`: 5762 bytes, against 3684
-  with native `printf`. `vfmt.o` and `vfprintf.o` are 2582 bytes of that. Native
+- Text of a 0410 program with one `printf("%d\n", argc)`: 5848 bytes, against 3684
+  with native `printf`. `vfmt.o` and `vfprintf.o` are 2660 bytes of that. Native
   `vfprintf.o`, `printf.o`, and `fpfcom.o` are 1248. `vfmt.c` divides by bytes so that
   it does not link libgcc 32-bit division.
 - Stage `compat_test`: `test/compat/compat_test.c` and `compat_stdio_test.c` at `-O0`,

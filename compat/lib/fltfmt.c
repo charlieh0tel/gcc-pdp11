@@ -3,6 +3,7 @@
    native F and D formats have no infinity or NaN. */
 
 #include "fmt.h"
+#include "scan.h"
 
 /* With 39 integer digits and a point, this fits the vfmt.c buffer. */
 enum { MAX_PRECISION = 40, DEFAULT_PRECISION = 6 };
@@ -11,6 +12,7 @@ __asm__(".globl fltused\nfltused:\n");
 
 extern char *ecvt(double, int, int *, int *);
 extern char *fcvt(double, int, int *, int *);
+extern double atof(const char *);
 
 static char *copy_digits(char *out, const char *digits, int count) {
   /* ecvt and fcvt can return fewer digits than asked for. */
@@ -122,4 +124,10 @@ int __fmt_float(char *text, va_list *args, int conversion, int precision,
       break;
   }
   return end - text;
+}
+
+void __scan_float(const char *text, va_list *args, int size) {
+  const double value = atof(text);
+  if (size == SCAN_LONG || size == SCAN_LONG_LONG) *va_arg(*args, double *) = value;
+  else *va_arg(*args, float *) = value;
 }

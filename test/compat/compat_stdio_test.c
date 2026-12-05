@@ -1,4 +1,4 @@
-/* Checks the compat stdio functions, apart from compat_test.c so that
+/* Checks the compat stdio and scanf functions, apart from compat_test.c so that
    each program fits 64K at -O0. */
 
 #include <errno.h>
@@ -80,8 +80,87 @@ static void test_stdio(void) {
   remove(name);
 }
 
+/* The scanf family stores through the type each length modifier names. Guard
+   bytes around the stores show any that are too wide. */
+static void test_scanf(void) {
+  union {
+    signed char byte[2];
+    short half;
+    long whole;
+    long long longer;
+    unsigned char raw[8];
+  } stored;
+  stored.byte[1] = 0x55;
+  check("sscanf %hhd", sscanf("-7", "%hhd", &stored.byte[0]) == 1 &&
+                           stored.byte[0] == -7 && stored.byte[1] == 0x55);
+  stored.longer = 0;
+  check("sscanf %lld", sscanf("-9000000000", "%lld", &stored.longer) == 1 &&
+                           stored.longer == -9000000000LL);
+  stored.longer = 0;
+  check("sscanf %llx", sscanf("123456789abcdef0", "%llx", &stored.longer) == 1 &&
+                           stored.longer == 0x123456789abcdef0LL);
+  stored.longer = 0;
+  check("sscanf %jd", sscanf("12345", "%jd", &stored.longer) == 1 &&
+                          stored.longer == 12345);
+  stored.whole = 0;
+  check("sscanf %ld", sscanf("70000", "%ld", &stored.whole) == 1 &&
+                          stored.whole == 70000L);
+  stored.longer = 0x1111111111111111LL;
+  check("sscanf %hd", sscanf("-2", "%hd", &stored.half) == 1 && stored.half == -2 &&
+                          stored.raw[sizeof(short)] == 0x11);
+  size_t size = 0;
+  check("sscanf %zu", sscanf("65535", "%zu", &size) == 1 && size == 65535U);
+  int first = 0, second = 0, position = 0;
+  check("sscanf %i", sscanf("0x1F 010", "%i %i", &first, &second) == 2 &&
+                         first == 31 && second == 8);
+  check("sscanf %n", sscanf("  12 x", "%d%n", &first, &position) == 1 && position == 4);
+  check("sscanf suppress", sscanf("1 2", "%*d %d", &first) == 1 && first == 2);
+  check("sscanf width", sscanf("12345", "%2d%d", &first, &second) == 2 &&
+                            first == 12 && second == 345);
+  check("sscanf mismatch", sscanf("1;2", "%d,%d", &first, &second) == 1);
+  check("sscanf empty", sscanf("", "%d", &first) == EOF);
+  check("sscanf not number", sscanf("x", "%d", &first) == 0);
+  check("sscanf bare prefix", sscanf("0x", "%x", &first) == 0);
+  char word[8];
+  char rest[8];
+  check("sscanf %s", sscanf("  hello world", "%7s %7s", word, rest) == 2 &&
+                         strcmp(word, "hello") == 0 && strcmp(rest, "world") == 0);
+  check("sscanf %[", sscanf("one,two", "%7[^,],%7s", word, rest) == 2 &&
+                         strcmp(word, "one") == 0 && strcmp(rest, "two") == 0);
+  check("sscanf %c", sscanf("ab", "%c%c", &word[0], &word[1]) == 2 && word[0] == 'a' &&
+                         word[1] == 'b');
+  double value = 0;
+  float single = 0;
+  check("sscanf %lf", sscanf("-2.25e2 .5", "%lf %f", &value, &single) == 2 &&
+                          value == -225.0 && single == 0.5f);
+  check("sscanf bare exponent", sscanf("1e x", "%lf", &value) == 0);
+}
+
+static void test_fscanf(void) {
+  static const char name[] = "cmpscan.tmp";
+  FILE *file = fopen(name, "w+");
+  if (file == NULL) {
+    fail("fopen scan", strerror(errno));
+    return;
+  }
+  fputs("42 -9000000000 tail\n", file);
+  rewind(file);
+  int number = 0;
+  long long large = 0;
+  check("fscanf", fscanf(file, "%d %lld", &number, &large) == 2 && number == 42 &&
+                      large == -9000000000LL);
+  check("fscanf pushback", getc(file) == ' ');
+  char word[8];
+  check("fscanf rest", fscanf(file, "%7s", word) == 1 && strcmp(word, "tail") == 0);
+  check("fscanf end", fscanf(file, "%d", &number) == EOF);
+  fclose(file);
+  remove(name);
+}
+
 int main(void) {
   check("atexit", atexit(print_result) == 0);
   test_stdio();
+  test_scanf();
+  test_fscanf();
   return failures != 0;
 }
