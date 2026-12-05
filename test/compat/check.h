@@ -4,6 +4,7 @@
 #define CHECK_H
 
 #include <stdio.h>
+#include <string.h>
 
 /* The checks that failed. */
 static int failures;
@@ -16,6 +17,18 @@ static void fail(const char *name, const char *detail) {
 static void check(const char *name, int condition) {
   if (!condition) fail(name, "false");
 }
+
+static void check_format(const char *expected, int count, const char *actual) {
+  if (strcmp(expected, actual) != 0) fail(expected, actual);
+  if (count != (int)strlen(expected)) fail(expected, "count");
+}
+
+#define FORMAT(expected, ...)                             \
+  do {                                                    \
+    char text[128];                                       \
+    int count = snprintf(text, sizeof text, __VA_ARGS__); \
+    check_format(expected, count, text);                  \
+  } while (0)
 
 static void print_result(void) {
   if (failures == 0)

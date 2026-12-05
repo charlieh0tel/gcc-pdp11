@@ -1,5 +1,5 @@
-/* Checks the compat stdio, scanf, and err functions, apart from compat_test.c so
-   that each program fits 64K at -O0. */
+/* Checks the compat stdio, floating point printf, scanf, and err functions, apart
+   from compat_test.c so that each program fits 64K at -O0. */
 
 #include <err.h>
 #include <errno.h>
@@ -161,6 +161,49 @@ static void test_fscanf(void) {
   remove(name);
 }
 
+static void test_floats(void) {
+  FORMAT("1.500000", "%f", 1.5);
+  FORMAT("-1.500000", "%f", -1.5);
+  FORMAT("0.000000", "%f", 0.0);
+  FORMAT("0.00", "%.2f", 0.0004);
+  FORMAT("0.05", "%.2f", 0.05);
+  FORMAT("123.46", "%.2f", 123.456);
+  FORMAT("3", "%.0f", 2.5 + 0.25);
+  FORMAT("3.", "%#.0f", 3.0);
+  FORMAT("   1.50", "%7.2f", 1.5);
+  FORMAT("0001.50", "%07.2f", 1.5);
+  FORMAT("-001.50", "%07.2f", -1.5);
+  FORMAT("+1.50", "%+.2f", 1.5);
+  FORMAT("1.5", "%.1f", (double)1.5f);
+  FORMAT("1.500000e+00", "%e", 1.5);
+  FORMAT("1.50E+03", "%.2E", 1500.0);
+  FORMAT("2.50e-10", "%.2e", 2.5e-10);
+  FORMAT("0.000000e+00", "%e", 0.0);
+  FORMAT("1e+01", "%.0e", 10.0);
+  FORMAT("1.5", "%g", 1.5);
+  FORMAT("100000", "%g", 100000.0);
+  FORMAT("1e+06", "%g", 1000000.0);
+  FORMAT("0.0001", "%g", 0.0001);
+  FORMAT("1e-05", "%g", 0.00001);
+  FORMAT("0", "%g", 0.0);
+  FORMAT("1.50000", "%#g", 1.5);
+  FORMAT("1.5E+10", "%G", 1.5e10);
+  FORMAT("1.5 2", "%g %d", 1.5, 2);
+  FORMAT("7 1.5 8", "%d %g %d", 7, 1.5, 8);
+  FORMAT("0x1.8p+0 12", "%a %d", 1.5, 12);
+  FORMAT("-0X1.8P+1", "%A", -3.0);
+  FORMAT("0x0p+0", "%a", 0.0);
+  FORMAT("0x1.000p-4", "%.3a", 0.0625);
+  FORMAT("0x2p+0", "%.0a", 1.96875);
+  FORMAT("0x1.80000000000000000p+0", "%.17a", 1.5);
+  FORMAT("  0x1p+1", "%8a", 2.0);
+  FORMAT("0x0001p+1", "%09a", 2.0);
+  FORMAT("1.500000000000000000000000000000000000000000000000000000000000",
+         "%.60f", 1.5);
+  FORMAT("1.50000000000000000000000000000000000000000000000e+00", "%.47e", 1.5);
+  FORMAT("1.5", "%.60g", 1.5);
+}
+
 /* Whether text ends with suffix. */
 static bool ends_with(const char *text, const char *suffix) {
   const size_t length = strlen(text);
@@ -211,6 +254,7 @@ static void test_err(void) {
 
 int main(void) {
   check("atexit", atexit(print_result) == 0);
+  test_floats();
   test_stdio();
   test_scanf();
   test_fscanf();

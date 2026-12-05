@@ -4,6 +4,8 @@
    This file must not use floating point, or every program would pull fltfmt.o
    through fltused. __fmt_float reads the argument itself. */
 
+#include <errno.h>
+#include <limits.h>
 #include <stdio.h>
 
 #include "fmt.h"
@@ -14,8 +16,8 @@ enum {
   NUMBER_WORDS = 4,
   /* Octal digits of 64 bits. */
   MAX_DIGITS = 22,
-  /* Enough for %f of the largest value at the largest precision. */
-  FLOAT_BUFFER = 96,
+  /* Room for a sign and a hexadecimal prefix. */
+  PREFIX_BUFFER = 4,
 };
 
 enum {
@@ -47,11 +49,15 @@ static void emit_repeated(struct sink *sink, int c, int count) {
   while (count-- > 0) emit(sink, c);
 }
 
-static void emit_field(struct sink *sink, const char *prefix, int zeros,
-                       const char *text, int length, int width, int flags) {
+/* Emit prefix, zeros, length characters of text, trailing zeros, and the
+   suffix_length characters after them, padded to width. */
+static void emit_parts(struct sink *sink, const char *prefix, int zeros,
+                       const char *text, int length, int trailing,
+                       int suffix_length, int width, int flags) {
   int prefix_length = 0;
   while (prefix[prefix_length] != '\0') prefix_length++;
-  int padding = width - prefix_length - zeros - length;
+  int padding =
+      width - prefix_length - zeros - length - trailing - suffix_length;
   if (!(flags & FMT_LEFT) && !(flags & FMT_ZERO))
     emit_repeated(sink, ' ', padding);
   for (int i = 0; i < prefix_length; i++) emit(sink, prefix[i]);
@@ -59,7 +65,14 @@ static void emit_field(struct sink *sink, const char *prefix, int zeros,
     emit_repeated(sink, '0', padding);
   emit_repeated(sink, '0', zeros);
   for (int i = 0; i < length; i++) emit(sink, text[i]);
+  emit_repeated(sink, '0', trailing);
+  for (int i = 0; i < suffix_length; i++) emit(sink, text[length + i]);
   if (flags & FMT_LEFT) emit_repeated(sink, ' ', padding);
+}
+
+static void emit_field(struct sink *sink, const char *prefix, int zeros,
+                       const char *text, int length, int width, int flags) {
+  emit_parts(sink, prefix, zeros, text, length, 0, 0, width, flags);
 }
 
 /* Write the digits of number, from word first on, backward from end. */
@@ -168,6 +181,25 @@ static void format_string(struct sink *sink, const char *text, int width,
   emit_field(sink, "", 0, text, length, width, flags & ~FMT_ZERO);
 }
 
+/* %ls, in the C locale, where a wide character above UCHAR_MAX has no byte.
+   Return 0, or -1 for such a character. */
+static int format_wide_string(struct sink *sink, const wchar_t *text,
+                              int width, int precision, int flags) {
+  int length = 0;
+  if (text == NULL) {
+    format_string(sink, NULL, width, precision, flags);
+    return 0;
+  }
+  for (; (precision < 0 || length < precision) && text[length] != 0; length++) {
+    if ((unsigned int)text[length] > UCHAR_MAX) return -1;
+  }
+  const int padding = width - length;
+  if (!(flags & FMT_LEFT)) emit_repeated(sink, ' ', padding);
+  for (int i = 0; i < length; i++) emit(sink, text[i]);
+  if (flags & FMT_LEFT) emit_repeated(sink, ' ', padding);
+  return 0;
+}
+
 int __fmt_format(struct sink *sink, const char *fmt, va_list args) {
   for (; *fmt != '\0'; fmt++) {
     if (*fmt != '%') {
@@ -230,13 +262,23 @@ int __fmt_format(struct sink *sink, const char *fmt, va_list args) {
         format_integer(sink, &args, *fmt, size, flags, width, precision);
         break;
       case 'c': {
-        char c = va_arg(args, int);
+        const unsigned int value = va_arg(args, unsigned int);
+        /* %lc in the C locale, where a wide character above UCHAR_MAX has no
+           byte. */
+        if (size == SIZE_LONG && value > UCHAR_MAX) goto invalid;
+        const char c = value;
         emit_field(sink, "", 0, &c, 1, width, flags & ~FMT_ZERO);
         break;
       }
       case 's':
-        format_string(sink, va_arg(args, const char *), width, precision,
-                      flags);
+        if (size == SIZE_LONG) {
+          if (format_wide_string(sink, va_arg(args, const wchar_t *), width,
+                                 precision, flags) < 0)
+            goto invalid;
+        } else {
+          format_string(sink, va_arg(args, const char *), width, precision,
+                        flags);
+        }
         break;
       case 'p':
         flags |= FMT_ALTERNATE;
@@ -249,18 +291,28 @@ int __fmt_format(struct sink *sink, const char *fmt, va_list args) {
         else if (size == SIZE_LONG_LONG) *va_arg(args, long long *) = sink->count;
         else *va_arg(args, int *) = sink->count;
         break;
+      case 'a':
+      case 'A':
       case 'e':
       case 'E':
       case 'f':
       case 'F':
       case 'g':
       case 'G': {
-        char text[FLOAT_BUFFER];
-        int negative = 0;
-        const int length =
-            __fmt_float(text, &args, *fmt, precision, flags, &negative);
-        emit_field(sink, sign_prefix(negative, flags), 0, text, length, width,
-                   flags);
+        struct float_text number;
+        char prefix[PREFIX_BUFFER];
+        number.negative = 0;
+        __fmt_float(&number, &args, *fmt, precision, flags);
+        char *end = prefix;
+        for (const char *sign = sign_prefix(number.negative, flags); *sign != '\0';)
+          *end++ = *sign++;
+        if (*fmt == 'a' || *fmt == 'A') {
+          *end++ = '0';
+          *end++ = *fmt == 'a' ? 'x' : 'X';
+        }
+        *end = '\0';
+        emit_parts(sink, prefix, 0, number.text, number.length, number.zeros,
+                   number.suffix_length, width, flags);
         break;
       }
       case '\0':
@@ -271,4 +323,7 @@ int __fmt_format(struct sink *sink, const char *fmt, va_list args) {
     }
   }
   return sink->count;
+invalid:
+  errno = EILSEQ;
+  return -1;
 }

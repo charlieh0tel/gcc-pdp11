@@ -52,7 +52,8 @@ driver links 0411, or 0410 with `-Wl,-n`, in the order
     defining it again, which C before C23 rejects.
 - Added or replaced in `libcompat.a`:
   - Replaced: the `printf` family, which returns a count and handles `%lld`, `%zu`,
-    `%td`, and `%jd`. The `scanf` family, because native `__svfscanf` stores `%hhd`
+    `%td`, `%jd`, `%a`, `%ls`, and `%lc`. A wide character above 255 fails with
+    `EILSEQ`. Floating point digits past a precision of 40 are zeros. The `scanf` family, because native `__svfscanf` stores `%hhd`
     as an `int` and `%lld` as a `long`, with `vsscanf`, which native libc lacks.
     `err`, `errx`, `warn`, `warnx`, and their `v` forms, in place of native `err.o`,
     which formats through native `__svfprintf`: no floating point and no `%lld`. The
@@ -110,8 +111,8 @@ driver links 0411, or 0410 with `-Wl,-n`, in the order
   must not use floating point.
 - Native `printf` returns a count and has `snprintf`, but no `long long` or C99
   length modifiers: `%lld` prints the wrong value.
-- Text of a 0410 program with one `printf("%d\n", argc)`: 5848 bytes, against 3684
-  with native `printf`. `vfmt.o` and `vfprintf.o` are 2660 bytes of that. Native
+- Text of a 0410 program with one `printf("%d\n", argc)`: 6230 bytes, against 3684
+  with native `printf`. `vfmt.o` and `vfprintf.o` are 3030 bytes of that. Native
   `vfprintf.o`, `printf.o`, and `fpfcom.o` are 1248. `vfmt.c` divides by bytes so that
   it does not link libgcc 32-bit division.
 - Stage `compat_test`: `test/compat/compat_test.c` and `compat_stdio_test.c` at `-O0`,

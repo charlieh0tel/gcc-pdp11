@@ -74,18 +74,6 @@ static int (*const set_password_open)(int) = setpassent;
 static void (*const set_password_file)(const char *) = setpwfile;
 static long (*const database_order)(DBM *, datum) = dbm_forder;
 
-static void check_format(const char *expected, int count, const char *actual) {
-  if (strcmp(expected, actual) != 0) fail(expected, actual);
-  if (count != (int)strlen(expected)) fail(expected, "count");
-}
-
-#define FORMAT(expected, ...)                             \
-  do {                                                    \
-    char text[128];                                       \
-    int count = snprintf(text, sizeof text, __VA_ARGS__); \
-    check_format(expected, count, text);                  \
-  } while (0)
-
 static void test_integers(void) {
   FORMAT("42", "%d", 42);
   FORMAT("-42", "%d", -42);
@@ -138,6 +126,18 @@ static void test_others(void) {
   FORMAT("  hi", "%4s", "hi");
   FORMAT("hi  |", "%-4s|", "hi");
   FORMAT("he", "%.2s", "hello");
+  FORMAT("abc 12", "%ls %d", L"abc", 12);
+  FORMAT(" ab|", "%3.2ls|", L"abc");
+  FORMAT("z", "%lc", (wint_t)L'z');
+  /* A wide character above 255 has no byte in the C locale. */
+  static const wchar_t unconvertible[] = {L'a', 0x100, 0};
+  char text[8];
+  errno = 0;
+  check("%ls unconvertible",
+        snprintf(text, sizeof text, "%ls", unconvertible) == -1 && errno == EILSEQ);
+  errno = 0;
+  check("%lc unconvertible",
+        snprintf(text, sizeof text, "%lc", (wint_t)0x100) == -1 && errno == EILSEQ);
   FORMAT("0x10", "%p", (void *)16);
   FORMAT("abc", "abc%n", &position);
   check("%n", position == 3);
@@ -156,37 +156,6 @@ static void test_others(void) {
   stored.longer = 0x1111222233334444LL;
   FORMAT("abcdef", "abcdef%lln", &stored.longer);
   check("%lln", stored.longer == 6);
-}
-
-static void test_floats(void) {
-  FORMAT("1.500000", "%f", 1.5);
-  FORMAT("-1.500000", "%f", -1.5);
-  FORMAT("0.000000", "%f", 0.0);
-  FORMAT("0.00", "%.2f", 0.0004);
-  FORMAT("0.05", "%.2f", 0.05);
-  FORMAT("123.46", "%.2f", 123.456);
-  FORMAT("3", "%.0f", 2.5 + 0.25);
-  FORMAT("3.", "%#.0f", 3.0);
-  FORMAT("   1.50", "%7.2f", 1.5);
-  FORMAT("0001.50", "%07.2f", 1.5);
-  FORMAT("-001.50", "%07.2f", -1.5);
-  FORMAT("+1.50", "%+.2f", 1.5);
-  FORMAT("1.5", "%.1f", (double)1.5f);
-  FORMAT("1.500000e+00", "%e", 1.5);
-  FORMAT("1.50E+03", "%.2E", 1500.0);
-  FORMAT("2.50e-10", "%.2e", 2.5e-10);
-  FORMAT("0.000000e+00", "%e", 0.0);
-  FORMAT("1e+01", "%.0e", 10.0);
-  FORMAT("1.5", "%g", 1.5);
-  FORMAT("100000", "%g", 100000.0);
-  FORMAT("1e+06", "%g", 1000000.0);
-  FORMAT("0.0001", "%g", 0.0001);
-  FORMAT("1e-05", "%g", 0.00001);
-  FORMAT("0", "%g", 0.0);
-  FORMAT("1.50000", "%#g", 1.5);
-  FORMAT("1.5E+10", "%G", 1.5e10);
-  FORMAT("1.5 2", "%g %d", 1.5, 2);
-  FORMAT("7 1.5 8", "%d %g %d", 7, 1.5, 8);
 }
 
 static void test_bounds(void) {
@@ -830,7 +799,6 @@ int main(void) {
   check("atexit", atexit(print_result) == 0);
   test_integers();
   test_others();
-  test_floats();
   test_bounds();
   test_ctype();
   test_stdlib();

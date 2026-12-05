@@ -3,15 +3,16 @@
 #include "fmt.h"
 #include "scan.h"
 
-int __fmt_float(char *text, va_list *args, int conversion, int precision,
-                int flags, int *negative) {
+void __fmt_float(struct float_text *out, va_list *args, int conversion,
+                 int precision, int flags) {
   (void)conversion;
   (void)precision;
   (void)flags;
-  (void)negative;
   (void)va_arg(*args, long long);
-  text[0] = '?';
-  return 1;
+  out->text[0] = '?';
+  out->length = 1;
+  out->zeros = 0;
+  out->suffix_length = 0;
 }
 
 void __scan_float(const char *text, va_list *args, int size) {

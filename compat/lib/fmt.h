@@ -21,11 +21,27 @@ struct sink {
   int count;
 };
 
-/* Read a double from args and format its magnitude into text. Set *negative, and
-   return the length. Programs using floating point get the fltfmt.c version
-   through fltused, and others the one in nofltfmt.c. */
-int __fmt_float(char *text, va_list *args, int conversion, int precision,
-                int flags, int *negative);
+enum {
+  /* Enough for %f of the largest value at the largest precision. */
+  FLOAT_BUFFER = 96,
+};
+
+/* A formatted floating point magnitude: the first length characters of text,
+   then zeros '0' characters, then the suffix_length characters after them in
+   text, an exponent. */
+struct float_text {
+  char text[FLOAT_BUFFER];
+  int length;
+  int zeros;
+  int suffix_length;
+  /* Whether the value is negative. */
+  int negative;
+};
+
+/* Read a double from args and format it into out. Programs using floating point
+   get the fltfmt.c version through fltused, and others the one in nofltfmt.c. */
+void __fmt_float(struct float_text *out, va_list *args, int conversion,
+                 int precision, int flags);
 
 /* Format args to sink, and return the characters produced. */
 int __fmt_format(struct sink *sink, const char *fmt, va_list args);
