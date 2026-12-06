@@ -104,6 +104,9 @@ stage_compat_test() {
     done
   done
   "${COMPAT_DRIVER}" -Os -o "${test_dir}/nofloat" "${source}/compat_nofloat.c"
+  "${COMPAT_DRIVER}" -Os -Wall -Wextra -Werror -o "${test_dir}/curses" \
+    "${source}/compat_curses_test.c" -lcurses -ltermcap
+  files+=("${test_dir}/curses")
   "${COMPAT_DRIVER}" -c -o "${test_dir}/termios_first.o" "${source}/compat_termios_first.c"
   "${COMPAT_DRIVER}" -c -o "${test_dir}/param_first.o" "${source}/compat_param_first.c"
   "${COMPAT_DRIVER}" -std=gnu99 -c -o "${test_dir}/time_first.o" \

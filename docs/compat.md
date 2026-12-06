@@ -51,6 +51,15 @@ driver links 0411, or 0410 with `-Wl,-n`, in the order
     values.
   - `sys/time.h`: defines `struct timespec`, so `time.h` includes it rather than
     defining it again, which C before C23 rejects.
+  - `curses.h`: no prototypes, and `bool` and `reg` are macros. `echo()` and
+    `noecho()` use `ECHO`, which after `termios.h` is the POSIX flag, `sgtty`
+    `TANDEM`. The compat `curses.h` declares the `libcurses.a` and `libtermcap.a`
+    functions, restores `bool` and `reg`, and uses the `sgtty` `ECHO` value. Its
+    `printw` and `scanw` families are `static inline` over the compat `vsnprintf`
+    and `vsscanf`, since native ones format through native `__svfprintf`; a
+    library member would come after `-lcurses` on the link line. `delwin`,
+    `idlok`, `mvcur`, `scroll`, and `touchwin` return no value and are declared
+    `void`. Link with `-lcurses -ltermcap`.
 - Added or replaced in `libcompat.a`:
   - Replaced: the `printf` family, which returns a count and handles `%lld`, `%zu`,
     `%td`, `%jd`, `%a`, `%ls`, and `%lc`. A wide character above 255 fails with
@@ -122,5 +131,7 @@ driver links 0411, or 0410 with `-Wl,-n`, in the order
   it does not link libgcc 32-bit division.
 - Stage `compat_test`: `test/compat/compat_test.c` and `compat_stdio_test.c` at `-O0`,
   `-O1`, `-O2`, and `-Os`, as 0410 and 0411, on `PDP11_HOST`. Two programs, so that
-  each fits 64K at `-O0`. Both pass on SIMH at patch level 500. At patch level 457, the
+  each fits 64K at `-O0`. Also `compat_curses_test.c` at `-Os` as 0411, linked
+  with `-lcurses -ltermcap`, with windows in memory and no terminal. All pass on
+  SIMH at patch level 500. At patch level 457, the
   test, then one program with fewer checks, passed on `pdp1183` and `pdp1153`.

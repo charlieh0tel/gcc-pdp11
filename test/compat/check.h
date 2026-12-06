@@ -18,7 +18,7 @@ static void check(const char *name, int condition) {
   if (!condition) fail(name, "false");
 }
 
-static void check_format(const char *expected, int count, const char *actual) {
+static inline void check_format(const char *expected, int count, const char *actual) {
   if (strcmp(expected, actual) != 0) fail(expected, actual);
   if (count != (int)strlen(expected)) fail(expected, "count");
 }
