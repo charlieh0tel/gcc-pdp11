@@ -145,10 +145,16 @@ stage_sysroot() {
     hash_matches "${SYSROOT}/${files[i]}" "${hashes[i]}" \
       || die "${files[i]} is not the expected patch level 500 file"
   done
-  cp "${SYSROOT}/lib/libc.a" "${SYSROOT}/usr/lib/libm.a" \
-    "${SYSROOT}/cross/"
+  cp "${SYSROOT}/lib/libc.a" "${SYSROOT}/usr/lib/"*.a "${SYSROOT}/cross/"
   index_libc "${SYSROOT}/cross/libc.a"
-  "${TOOLS}/bin/${TARGET}-ranlib" "${SYSROOT}/cross/libm.a"
+  # libdbm.a, liberrlst.a, and libstubs.a are each one a.out object, not an
+  # archive; ld reads them as objects.
+  local library
+  for library in "${SYSROOT}/cross/"*.a; do
+    cmp -s -n 8 "${library}" <(printf '!<arch>\n') || continue
+    [[ "${library}" == "${SYSROOT}/cross/libc.a" ]] && continue
+    "${TOOLS}/bin/${TARGET}-ranlib" "${library}"
+  done
 }
 
 # Upload hello and run it on each machine.

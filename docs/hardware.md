@@ -37,8 +37,9 @@
 
 ## Patch level 500 libc
 
-- `sysroot/cross` holds the `ranlib` copies of `libc.a` and `libm.a`, with
-  `libc.a` changed by `index_libc` (`docs/binutils.md`).
+- `sysroot/cross` holds copies of `libc.a` and the `usr/lib` libraries, with
+  each archive indexed by `ranlib` and `libc.a` changed by `index_libc`
+  (`docs/binutils.md`).
 - 372 members, against 346 at patch level 457. `crt0.o` is identical.
 - `objcopy` round trip with the patched BFD: 0 of 373 objects have changed
   relocations.

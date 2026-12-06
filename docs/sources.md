@@ -14,16 +14,20 @@
 | oksh     | 7.9                                        | `ibara/oksh` GitHub release                           |
 | smoosh   | `mgree/smoosh` commit `cc67dbe`            | GitHub source archive, `tests` directory only         |
 
-- Patch level 500 sysroot: `2.11BSD_patch500-r2-sysroot.tar.xz` from
-  `charlieh0tel/pdp11_stuff` release `bsd-pl500-r2`, the 35th Anniversary Edition.
-  SHA-256 `301cd0c3ef894c5f79a13aa0652f0f73168ba7e1827379dd3c891c7743828f06`.
-  Holds `bin/ld`, `lib/crt0.o`, `lib/libc.a`, `usr/lib/libm.a`, and 256 headers
-  with symlinks followed. Stage `sysroot` also checks the SHA-256 of the four
-  binaries. `crt0.o` matches patch level 457 on `pdp1183`; `ld`, `libc.a`,
+- Patch level 500 sysroot: `2.11BSD_patch500-r3-sysroot.tar.xz` from
+  `charlieh0tel/pdp11_stuff` release `bsd-pl500-r3`, the 35th Anniversary Edition.
+  SHA-256 `0607445adba331700bbe60a4e2d4a6eb643991c8095d5664b31edb6a5feae375`.
+  Holds `bin/ld`, `lib/crt0.o`, `lib/libc.a`, 256 headers with symlinks followed,
+  and 31 libraries from `usr/lib`: `libm`, `libcurses`, `libtermcap`, `libutil`,
+  `libdbm`, `libmp`, `libl`, `liby`, `libvmf`, `libstubs`, `libident`,
+  `liberrlst`, and the plot libraries. `libtermlib.a`, `libln.a`, and `libom.a`
+  are hard links to `libtermcap.a`, `libl.a`, and `libm.a`. `libdbm.a`,
+  `liberrlst.a`, and `libstubs.a` are each one a.out object, not an archive.
+  Stage `sysroot` checks the SHA-256 of `ld`, `crt0.o`, `libc.a`, and `libm.a`. `crt0.o` matches patch level 457 on `pdp1183`; `ld`, `libc.a`,
   `libm.a`, and many headers differ.
-- Patch level 500 SIMH image: `2.11BSD_patch500-r2-default.ra92.xz` and `test.ini`
+- Patch level 500 SIMH image: `2.11BSD_patch500-r3-default.ra92.xz` and `test.ini`
   from the same release, SHA-256
-  `91dce0b10a26b09d407d3deda8e970653f6b0d4c05eae076e97be1d2a5e1ff00` and
+  `bac854c3a3b375977c2a48b38dbdec9d4c9061371646e3fc88485c827c58ab39` and
   `7dce420c7b75ab2781cf0e0d8a9137cad2942daa793ac707e9b5ed8360b6dd70`. A 4 GB
   RA disk, 8388608 sectors. DEFAULT kernel, root with no password, accounts from
   the distribution only, time zone GMT. Stage `image` unpacks it to
